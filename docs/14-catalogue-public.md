@@ -5,7 +5,7 @@
 - Seuls les services actifs de prestataires activés sont exposés. Les réponses publiques ne contiennent pas d'adresse e-mail.
 - Le choix d'un service transmet sa sélection au formulaire de réservation, y compris après connexion client.
 - Les profils, descriptions, catégories et comptes supplémentaires fournis en mode `demo` sont fictifs. Aucun paiement ni e-mail réel n'est effectué.
-- Migration V7 : profil public créé pour chaque prestataire, profil par défaut pour les anciens comptes. Pas encore d'interface prestataire d'édition des profils publics ou des descriptions/catégories ; profils existants initialisés avec des valeurs par défaut. Les fiches sans service actif ne sont pas exposées.
+- Migration V7 : profil public créé pour chaque prestataire, profil par défaut pour les anciens comptes. Les prestataires peuvent modifier leur fiche publique, les catégories et descriptions de leurs services ; les anciens profils restent initialisés avec des valeurs par défaut. Les fiches sans service actif ne sont pas exposées.
 - Si un e-mail des deux nouveaux comptes fictifs existe déjà, le remplissage supplémentaire est ignoré pour ne pas modifier un compte préexistant.
 
 ## Vérifications

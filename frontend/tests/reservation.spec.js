@@ -16,6 +16,7 @@ test('inscription, recherche, réservation, paiement et notification', async ({p
   await page.getByRole('button',{name:'Chercher les créneaux'}).click();await page.locator('.slot-results button').first().click();
   await page.getByRole('button',{name:'Réserver ce créneau'}).click();await expect(page.getByText('Réservation en attente créée.',{exact:false})).toBeVisible();
   await expect(page.getByText('prix à la réservation',{exact:false})).toBeVisible();
+  await page.locator('#booking-filter').selectOption('CONFIRMED');await expect(page.getByText('Aucune réservation pour ce filtre.')).toBeVisible();await page.locator('#booking-filter').selectOption('ALL');
   await page.getByRole('button',{name:'Payer (simulé)'}).click();await expect(page.getByText('Paiement fictif accepté',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Actualiser le tableau ↻'}).click();
   const notice=page.locator('.overview article').filter({hasText:'Réservation confirmée'}).first();await expect(notice).toBeVisible();
@@ -36,4 +37,5 @@ test('espaces prestataire et administrateur visibles après connexion', async({p
   await service.getByRole('button',{name:'Réactiver'}).click();await expect(service.getByText('Actif',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Déconnexion'}).click();await page.locator('#login-email').fill('admin@example.test');await page.locator('#login-password').fill('DemoAdmin123!');await page.getByRole('button',{name:'Se connecter'}).click();
   await expect(page.getByText('ESPACE ADMINISTRATEUR')).toBeVisible();await expect(page.getByRole('heading',{name:'Tableau de bord'})).toBeVisible();
+  await page.locator('#admin-user-filter').fill('prestataire@example.test');await expect(page.locator('.booking-list article').filter({hasText:'prestataire@example.test'})).toBeVisible();
 });

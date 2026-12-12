@@ -38,6 +38,7 @@ class BookingService {
   return created.get(0);
  }
  @Transactional(readOnly=true) List<BookingDto> mine(String email){return db.query("select b.* from booking b join app_user u on u.id=b.client_id where u.email=? order by b.id desc",this::booking,email);}
+ @Transactional(readOnly=true) List<BookingDto> forProvider(String email){long id=availability.providerForEmail(email);return db.query("select * from booking where provider_id=? order by starts_at desc,id desc limit 100",this::booking,id);}
  @Transactional boolean pay(String email,long id){
   var locked=db.query("select b.id from booking b join app_user u on u.id=b.client_id where b.id=? and u.email=? for update of b",(r,n)->r.getLong(1),id,email);
   if(locked.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Réservation introuvable.");

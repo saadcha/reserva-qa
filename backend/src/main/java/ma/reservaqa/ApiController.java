@@ -63,6 +63,9 @@ class ApiController {
   if(request==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
   try{return service.reschedule(p.getName(),id,requestedTime(request.start(),request.localStart()));}catch(DataIntegrityViolationException e){throw conflictIfExclusion(e);}
  }
+ @GetMapping("/provider/profile") CatalogService.Profile providerProfile(Principal p){return catalog.profile(p.getName());}
+ @PutMapping("/provider/profile") CatalogService.Profile updateProviderProfile(Principal p,@RequestBody CatalogService.Profile input){return catalog.updateProfile(p.getName(),input);}
+ @GetMapping("/provider/bookings") List<BookingService.BookingDto> providerBookings(Principal p){service.expire();return service.forProvider(p.getName());}
  @GetMapping("/provider/services") List<CatalogService.Item> myServices(Principal p){return catalog.mine(p.getName());}
  @PostMapping("/provider/services") @ResponseStatus(HttpStatus.CREATED) CatalogService.Item addService(Principal p,@RequestBody CatalogService.Input r){return catalog.create(p.getName(),r);}
  @PutMapping("/provider/services/{id}") CatalogService.Item updateService(Principal p,@PathVariable long id,@RequestBody CatalogService.Input r){return catalog.update(p.getName(),id,r);}

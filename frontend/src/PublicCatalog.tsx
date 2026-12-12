@@ -9,13 +9,15 @@ async function get<T>(url:string,signal?:AbortSignal):Promise<T>{const response=
 
 export function PublicCatalog({onReserve}:{onReserve:(id:number)=>void}){
  const [input,setInput]=useState<Filters>(empty),[filters,setFilters]=useState<Filters>(empty),[offset,setOffset]=useState(0);
+ const [revision,setRevision]=useState(0);
+ useEffect(()=>{const refresh=()=>setRevision(v=>v+1);window.addEventListener('catalog-updated',refresh);return()=>window.removeEventListener('catalog-updated',refresh);},[]);
  const [page,setPage]=useState<Page|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const detailSeq=useRef(0);
  const [selected,setSelected]=useState<PublicService|null>(null),[provider,setProvider]=useState<Provider|null>(null),[detailError,setDetailError]=useState(''),[detailLoading,setDetailLoading]=useState(false);
  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');
   const params=new URLSearchParams({...filters,offset:String(offset),limit:'9'});
   get<Page>(`/api/catalog/services?${params}`,controller.signal).then(setPage).catch(e=>{if(e.name!=='AbortError'){setPage(null);setError('Impossible de charger le catalogue. Réessayez.');}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();
- },[filters,offset]);
+ },[filters,offset,revision]);
  function search(e:FormEvent){e.preventDefault();detailSeq.current++;setDetailLoading(false);setSelected(null);setProvider(null);setOffset(0);setFilters({...input});}
  async function serviceDetails(id:number){const seq=++detailSeq.current;setDetailError('');setDetailLoading(true);setSelected(null);setProvider(null);try{const value=await get<PublicService>(`/api/catalog/services/${id}`);if(seq===detailSeq.current)setSelected(value);}catch{if(seq===detailSeq.current)setDetailError('Ce service est momentanément indisponible. Actualisez le catalogue.');}finally{if(seq===detailSeq.current)setDetailLoading(false);}}
  async function providerDetails(id:number){const seq=++detailSeq.current;setDetailError('');setDetailLoading(true);setSelected(null);setProvider(null);try{const value=await get<Provider>(`/api/catalog/providers/${id}`);if(seq===detailSeq.current)setProvider(value);}catch{if(seq===detailSeq.current)setDetailError('Ce prestataire est momentanément indisponible. Actualisez le catalogue.');}finally{if(seq===detailSeq.current)setDetailLoading(false);}}

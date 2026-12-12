@@ -44,6 +44,23 @@ class PostgresBookingTest {
   db.update("insert into provider_availability(provider_id,iso_day,starts,ends) select ?,d,'00:00'::time,'23:59'::time from generate_series(1,7) d",providerId);
   start=java.time.LocalDate.now(TimeRules.ZONE).plusDays(100).atTime(10,0).atZone(TimeRules.ZONE).toInstant();
  }
+ @Test void espacePrestataireProfilServicesEtRendezVousProteges() throws Exception {
+  String profile="{\"displayName\":\"Cabinet Atlas Test\",\"city\":\"Fès\",\"description\":\"Présentation test\"}";
+  mvc.perform(put("/api/provider/profile").with(user(a).roles("CLIENT")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(profile)).andExpect(status().isForbidden());
+  mvc.perform(put("/api/provider/profile").with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(profile)).andExpect(status().isOk()).andExpect(jsonPath("$.city").value("Fès"));
+  mvc.perform(get("/api/catalog/providers/"+providerId)).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Cabinet Atlas Test"));
+  mvc.perform(put("/api/provider/profile").with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\" \",\"city\":\"Fès\",\"description\":\"\"}")).andExpect(status().isBadRequest());
+  String item="{\"name\":\"Service public\",\"durationMinutes\":60,\"priceMad\":150,\"category\":\"Santé\",\"description\":\"Texte public\"}";
+  mvc.perform(put("/api/provider/services/"+serviceId).with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isOk()).andExpect(jsonPath("$.category").value("Santé"));
+  mvc.perform(get("/api/catalog/services/"+serviceId)).andExpect(status().isOk()).andExpect(jsonPath("$.description").value("Texte public"));
+  var booking=service.create(a,serviceId,start);
+  mvc.perform(get("/api/provider/bookings").with(user(providerEmail).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(booking.id())).andExpect(jsonPath("$[0].email").doesNotExist());
+  mvc.perform(get("/api/provider/bookings").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+  String other="other-"+UUID.randomUUID()+"@example.test";
+  db.update("insert into app_user(email,password_hash,role) values (?,?,'PROVIDER')",other,encoder.encode("DemoPrestataire123!"));
+  mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
+ }
  @Test void cataloguePublicFiltreEtMasqueServicesArchives() throws Exception {
   db.update("update provider_profile set display_name='Cabinet Unique', city='Rabat', description='Présentation publique' where provider_id=?",providerId);
   db.update("update service_catalog set name='Soin Unique',category='Bien-être',description='Description publique' where id=?",serviceId);
