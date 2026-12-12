@@ -31,7 +31,7 @@ class PostgresBookingTest {
   r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));
   r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired OverviewService overview; @Autowired AccountService accounts; @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
+ @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager; @Autowired OverviewService overview; @Autowired AccountService accounts; @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
  String a,b,providerEmail; long serviceId,providerId; Instant start;
  @BeforeEach void setup(){
   assertEquals("reserva_test",db.queryForObject("select current_database()",String.class));
@@ -61,6 +61,16 @@ class PostgresBookingTest {
   mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
  }
+ @Test void emailSimuleAnnuleSiTransactionAnnulee(){
+  var id=new java.util.concurrent.atomic.AtomicLong();
+  new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx->{
+   id.set(service.create(a,serviceId,start).id());
+   assertEquals(2,db.queryForObject("select count(*) from simulated_email where booking_id=?",Integer.class,id.get()));
+   tx.setRollbackOnly();
+  });
+  assertEquals(0,db.queryForObject("select count(*) from booking where id=?",Integer.class,id.get()));
+  assertEquals(0,db.queryForObject("select count(*) from simulated_email where booking_id=?",Integer.class,id.get()));
+ }
  @Test void emailsSimulesPropresAuDestinataireEtSuiventLesEvenements() throws Exception {
   var booking=service.create(a,serviceId,start);
   assertTrue(service.pay(a,booking.id()));
@@ -69,6 +79,12 @@ class PostgresBookingTest {
   var emails=overview.simulatedEmails(a);
   assertEquals(java.util.List.of("CANCELLED","RESCHEDULED","CONFIRMED","CREATED"),emails.stream().filter(e->e.bookingId()==booking.id()).map(OverviewService.SimulatedEmail::kind).toList());
   assertTrue(emails.get(0).body().contains("aucun message réel"));
+  assertFalse(emails.get(0).reconstructed());assertFalse(emails.get(0).read());
+  long emailId=emails.get(0).id();
+  mvc.perform(post("/api/simulated-emails/"+emailId+"/read").with(user(b).roles("CLIENT")).with(csrf())).andExpect(status().isNotFound());
+  mvc.perform(post("/api/simulated-emails/"+emailId+"/read").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+  mvc.perform(post("/api/simulated-emails/"+emailId+"/read").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isNoContent());
+  assertTrue(overview.simulatedEmails(a).get(0).read());
   assertTrue(overview.simulatedEmails(b).stream().noneMatch(e->e.bookingId()==booking.id()));
   assertEquals(4,overview.simulatedEmails(providerEmail).stream().filter(e->e.bookingId()==booking.id()).count());
   mvc.perform(get("/api/simulated-emails").with(user(a).roles("CLIENT"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].kind").value("CANCELLED"));

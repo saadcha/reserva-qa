@@ -34,6 +34,7 @@ class ApiController {
  @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
  @GetMapping("/simulated-emails") List<OverviewService.SimulatedEmail> simulatedEmails(Principal p){service.expire();return overview.simulatedEmails(p.getName());}
+ @PostMapping("/simulated-emails/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void readEmail(Principal p,@PathVariable long id){overview.markEmailRead(p.getName(),id);}
  @GetMapping("/notifications") List<OverviewService.Notice> notifications(Principal p){service.expire();return overview.notices(p.getName());}
  @PostMapping("/notifications/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void markRead(Principal p,@PathVariable long id){overview.markRead(p.getName(),id);}
  @PostMapping("/notifications/read-all") Map<String,Integer> readAll(Principal p){return Map.of("updated",overview.markAllRead(p.getName()));}

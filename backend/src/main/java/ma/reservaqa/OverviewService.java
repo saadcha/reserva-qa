@@ -19,20 +19,16 @@ class OverviewService {
   select n.* from notification n join app_user u on u.id=n.recipient_id
   where u.email=? order by n.id desc limit 100
   """,(r,n)->new Notice(r.getLong("id"),r.getLong("booking_id"),r.getString("kind"),r.getObject("created_at",OffsetDateTime.class).toInstant(),r.getObject("read_at")!=null),email);}
- record SimulatedEmail(long id,long bookingId,String kind,Instant createdAt,String subject,String body){}
+ record SimulatedEmail(long id,long bookingId,String kind,Instant createdAt,String subject,String body,boolean read,boolean reconstructed){}
  @Transactional(readOnly=true) List<SimulatedEmail> simulatedEmails(String email){
   return db.query("""
-   select n.id,n.booking_id,n.kind,n.created_at from notification n join app_user u on u.id=n.recipient_id
-   where u.email=? and n.kind in ('CREATED','CONFIRMED','CANCELLED','RESCHEDULED','EXPIRED') order by n.id desc limit 100
-   """,(r,n)->{long id=r.getLong("booking_id");String kind=r.getString("kind");String action=switch(kind){
-    case "CREATED"->"Une réservation a été créée en attente de paiement simulé.";
-    case "CONFIRMED"->"Votre réservation a été confirmée après paiement simulé.";
-    case "CANCELLED"->"Votre réservation a été annulée.";
-    case "RESCHEDULED"->"Votre réservation a été reportée.";
-    case "EXPIRED"->"Votre réservation en attente a expiré.";
-    default->throw new IllegalStateException("Événement non pris en charge.");};
-    return new SimulatedEmail(r.getLong("id"),id,kind,r.getObject("created_at",OffsetDateTime.class).toInstant(),"ReservaQA · réservation #"+id,action+" Consultez votre espace pour connaître son état actuel. Ceci est un e-mail simulé : aucun message réel n'a été envoyé.");
-   },email);
+   select m.* from simulated_email m join app_user u on u.id=m.recipient_id
+   where u.email=? order by m.id desc limit 100
+   """,(r,n)->new SimulatedEmail(r.getLong("id"),r.getLong("booking_id"),r.getString("kind"),r.getObject("created_at",OffsetDateTime.class).toInstant(),r.getString("subject"),r.getString("body"),r.getObject("read_at")!=null,r.getBoolean("reconstructed")),email);
+ }
+ @Transactional void markEmailRead(String email,long id){
+  int count=db.update("update simulated_email set read_at=coalesce(read_at,clock_timestamp()) where id=? and recipient_id=(select id from app_user where email=?)",id,email);
+  if(count==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
  }
  @Transactional void markRead(String email,long id){
   int count=db.update("update notification set read_at=coalesce(read_at,clock_timestamp()) where id=? and recipient_id=(select id from app_user where email=?)",id,email);

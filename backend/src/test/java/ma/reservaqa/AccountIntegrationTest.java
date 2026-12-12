@@ -26,7 +26,7 @@ class AccountIntegrationTest {
   if(url==null||!url.matches("jdbc:postgresql://[^/]+/reserva_test(?:\\?.*)?"))throw new IllegalStateException("Base reserva_test requise");
   r.add("spring.datasource.url",()->url);r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired MockMvc mvc; @Autowired JdbcTemplate db; @Autowired AccountService accounts; @Autowired PasswordEncoder encoder;
+ @Autowired DemoScenarioData scenarios; @Autowired MockMvc mvc; @Autowired JdbcTemplate db; @Autowired AccountService accounts; @Autowired PasswordEncoder encoder;
  String email,admin; final String password="Original123!";
  @BeforeEach void setup(){
   String suffix=UUID.randomUUID().toString();email="client-"+suffix+"@example.test";admin="admin-"+suffix+"@example.test";
@@ -34,6 +34,16 @@ class AccountIntegrationTest {
  }
  String registration(String role){return "{\"email\":\""+email+"\",\"password\":\""+password+"\",\"role\":\""+role+"\"}";}
  MockHttpSession login(String email,String password)throws Exception{return (MockHttpSession)mvc.perform(post("/api/auth/login").with(csrf()).param("username",email).param("password",password)).andExpect(status().isNoContent()).andReturn().getRequest().getSession(false);}
+ @Test void scenariosDemonstrationIsolesEtIdempotents(){
+  scenarios.seed();
+  long owner=db.queryForObject("select id from app_user where email=?",Long.class,DemoScenarioData.PROVIDER);
+  int services=db.queryForObject("select count(*) from service_catalog where provider_id=?",Integer.class,owner);
+  int bookings=db.queryForObject("select count(*) from booking where provider_id=?",Integer.class,owner);
+  assertEquals(3,services);assertEquals(5,bookings);
+  assertEquals(1,db.queryForObject("select count(*) from booking where provider_id=? and status='CONFIRMED'",Integer.class,owner));
+  scenarios.seed();assertEquals(services,db.queryForObject("select count(*) from service_catalog where provider_id=?",Integer.class,owner));
+  assertEquals(bookings,db.queryForObject("select count(*) from booking where provider_id=?",Integer.class,owner));
+ }
  @Test void inscriptionEtDroits() throws Exception {
   mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(registration("CLIENT"))).andExpect(status().isForbidden());
   mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(registration("ADMIN"))).andExpect(status().isBadRequest());

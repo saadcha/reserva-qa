@@ -21,7 +21,7 @@ test('inscription, recherche, réservation, paiement et notification', async ({p
   await page.locator('#booking-filter').selectOption('CONFIRMED');await expect(page.getByText('Aucune réservation pour ce filtre.')).toBeVisible();await page.locator('#booking-filter').selectOption('ALL');
   await page.getByRole('button',{name:'Payer (simulé)'}).click();await expect(page.getByText('Paiement fictif accepté',{exact:false})).toBeVisible();await expect(page.getByLabel('Récapitulatif de réservation')).toHaveCount(0);
   const inbox=page.locator('.simulated-inbox');await inbox.getByRole('button',{name:'Actualiser les e-mails ↻'}).click();
-  const emailMessage=inbox.locator('article').filter({hasText:'Réservation confirmée'}).first();await expect(emailMessage).toBeVisible();await emailMessage.getByRole('button',{name:'Lire'}).click();await expect(emailMessage.getByText('aucun message réel',{exact:false})).toBeVisible();
+  const emailMessage=inbox.locator('article').filter({hasText:'Réservation confirmée'}).first();await expect(emailMessage).toBeVisible();await emailMessage.getByRole('button',{name:'Lire'}).click();await expect(emailMessage.getByText('aucun message réel',{exact:false})).toBeVisible();await expect(emailMessage.getByText('· Lu',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Actualiser le tableau ↻'}).click();
   const notice=page.locator('.overview article').filter({hasText:'Réservation confirmée'}).first();await expect(notice).toBeVisible();
   await notice.getByRole('button',{name:'Marquer comme lue'}).click();await expect(notice.locator('span')).toHaveText(/· Lue$/);
