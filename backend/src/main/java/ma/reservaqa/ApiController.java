@@ -14,8 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability;
- ApiController(BookingService service,AvailabilityService availability){this.service=service;this.availability=availability;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog){this.service=service;this.availability=availability;this.catalog=catalog;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
@@ -45,6 +45,10 @@ class ApiController {
   if(request==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
   try{return service.reschedule(p.getName(),id,requestedTime(request.start(),request.localStart()));}catch(DataIntegrityViolationException e){throw conflictIfExclusion(e);}
  }
+ @GetMapping("/provider/services") List<CatalogService.Item> myServices(Principal p){return catalog.mine(p.getName());}
+ @PostMapping("/provider/services") @ResponseStatus(HttpStatus.CREATED) CatalogService.Item addService(Principal p,@RequestBody CatalogService.Input r){return catalog.create(p.getName(),r);}
+ @PutMapping("/provider/services/{id}") CatalogService.Item updateService(Principal p,@PathVariable long id,@RequestBody CatalogService.Input r){return catalog.update(p.getName(),id,r);}
+ @DeleteMapping("/provider/services/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) void archiveService(Principal p,@PathVariable long id){catalog.archive(p.getName(),id);}
  record WindowRequest(Integer day,java.time.LocalTime start,java.time.LocalTime end){}
  @GetMapping("/provider/availability") List<AvailabilityService.Window> myWindows(Principal p){return availability.windows(availability.providerForEmail(p.getName()));}
  @PostMapping("/provider/availability") @ResponseStatus(HttpStatus.CREATED) AvailabilityService.Window addWindow(Principal p,@RequestBody WindowRequest r){if(r==null||r.day()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);return availability.addWindow(p.getName(),r.day(),r.start(),r.end());}

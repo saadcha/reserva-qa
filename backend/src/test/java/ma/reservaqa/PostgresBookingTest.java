@@ -31,7 +31,7 @@ class PostgresBookingTest {
   r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));
   r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
+ @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
  String a,b,providerEmail; long serviceId,providerId; Instant start;
  @BeforeEach void setup(){
   assertEquals("reserva_test",db.queryForObject("select current_database()",String.class));
@@ -175,6 +175,44 @@ class PostgresBookingTest {
   mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",today.plusDays(91).toString())).andExpect(status().isBadRequest());
   mvc.perform(get("/api/services/999999999/slots").param("date",today.plusDays(10).toString())).andExpect(status().isNotFound());
   mvc.perform(get("/api/services/"+serviceId+"/slots").param("date","incorrect")).andExpect(status().isBadRequest());
+ }
+
+ @Test void catalogueCreationModificationArchivageEtDroits() throws Exception {
+  String payload="{\"name\":\"Massage test\",\"durationMinutes\":45,\"priceMad\":\"199.50\"}";
+  mvc.perform(post("/api/provider/services").with(user(a).roles("CLIENT")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+  mvc.perform(post("/api/provider/services").with(user(providerEmail).roles("PROVIDER")).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+  mvc.perform(post("/api/provider/services").with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isCreated()).andExpect(jsonPath("$.priceMad").value("199.50"));
+  long id=db.queryForObject("select id from service_catalog where provider_id=? and name='Massage test'",Long.class,providerId);
+  mvc.perform(put("/api/provider/services/"+id).with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Massage modifié\",\"durationMinutes\":30,\"priceMad\":0}")).andExpect(status().isOk()).andExpect(jsonPath("$.durationMinutes").value(30));
+  mvc.perform(delete("/api/provider/services/"+id).with(user(providerEmail).roles("PROVIDER")).with(csrf())).andExpect(status().isNoContent());
+  mvc.perform(get("/api/services/"+id+"/availability")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/services/"+id+"/slots").param("date",java.time.LocalDate.now(TimeRules.ZONE).plusDays(1).toString())).andExpect(status().isNotFound());
+  assertTrue(service.services().stream().noneMatch(x->x.id()==id));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.create(a,id,start));
+ }
+ @Test void catalogueValidationEtProprietaire() throws Exception {
+  for(String payload : java.util.List.of("{\"name\":\" \",\"durationMinutes\":60,\"priceMad\":5}","{\"name\":\"X\",\"durationMinutes\":0,\"priceMad\":5}","{\"name\":\"X\",\"durationMinutes\":60,\"priceMad\":-1}","{\"name\":\"X\",\"durationMinutes\":60,\"priceMad\":1.001}"))
+   mvc.perform(post("/api/provider/services").with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+  String other="other-"+UUID.randomUUID()+"@example.test";db.update("insert into app_user(email,password_hash,role) values (?,?,'PROVIDER')",other,encoder.encode("x"));
+  mvc.perform(delete("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf())).andExpect(status().isNotFound());
+  mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"X\",\"durationMinutes\":60,\"priceMad\":1}")).andExpect(status().isNotFound());
+ }
+ @Test void serviceActifProtegeEtHistoriqueConserve() throws Exception {
+  var booking=service.create(a,serviceId,start);
+  mvc.perform(delete("/api/provider/services/"+serviceId).with(user(providerEmail).roles("PROVIDER")).with(csrf())).andExpect(status().isConflict());
+  mvc.perform(put("/api/provider/services/"+serviceId).with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"X\",\"durationMinutes\":60,\"priceMad\":1}")).andExpect(status().isConflict());
+  service.cancel(a,booking.id());
+  mvc.perform(delete("/api/provider/services/"+serviceId).with(user(providerEmail).roles("PROVIDER")).with(csrf())).andExpect(status().isNoContent());
+  assertEquals("CANCELLED",db.queryForObject("select status from booking where id=?",String.class,booking.id()));
+  assertFalse(db.queryForObject("select active from service_catalog where id=?",Boolean.class,serviceId));
+ }
+ @Test void archivageEtReservationEnConcurrenceNeReussissentPasEnsemble() throws Exception {
+  var pool=Executors.newFixedThreadPool(2);var gate=new CountDownLatch(1);
+  try{
+   var book=pool.submit(()->{gate.await();try{service.create(a,serviceId,start);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   var arch=pool.submit(()->{gate.await();try{catalog.archive(providerEmail,serviceId);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   gate.countDown();assertNotEquals(book.get(20,TimeUnit.SECONDS),arch.get(20,TimeUnit.SECONDS));
+  }finally{pool.shutdownNow();}
  }
 
 }
