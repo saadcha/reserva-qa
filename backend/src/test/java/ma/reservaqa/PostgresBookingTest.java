@@ -61,6 +61,22 @@ class PostgresBookingTest {
   mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
  }
+ @Test void rechercheAdministrationPagineeEtProtegee() throws Exception {
+  String prefix="search-"+UUID.randomUUID().toString();
+  db.update("insert into app_user(email,password_hash,role) select ? || '-' || n || '@example.test', ?, 'CLIENT' from generate_series(1,45) n",prefix,encoder.encode("DemoClient123!"));
+  var seen=new java.util.HashSet<Long>();long cursor=0;boolean more;
+  do{var page=accounts.searchUsers(prefix.toUpperCase(java.util.Locale.ROOT),20,cursor);for(var u:page.items())assertTrue(seen.add(u.id()));more=page.hasMore();if(more)cursor=page.items().get(page.items().size()-1).id();}while(more);
+  assertEquals(45,seen.size());
+  mvc.perform(get("/api/admin/users/page").with(user("admin@example.test").roles("ADMIN")).param("q",prefix).param("limit","20"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.hasMore").value(true)).andExpect(jsonPath("$.items[0].passwordHash").doesNotExist());
+  mvc.perform(get("/api/admin/users/page").with(user("admin@example.test").roles("ADMIN")).param("q","client").param("limit","1")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].role").value("CLIENT"));
+  mvc.perform(get("/api/admin/users/page").with(user("admin@example.test").roles("ADMIN")).param("q","%"+prefix)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+  mvc.perform(get("/api/admin/users/page").with(user("admin@example.test").roles("ADMIN")).param("limit","51")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/admin/users/page").with(user("admin@example.test").roles("ADMIN")).param("afterId","-1")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/admin/users/page").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+  mvc.perform(get("/api/admin/users/page").with(user(providerEmail).roles("PROVIDER"))).andExpect(status().isForbidden());
+  mvc.perform(get("/api/admin/users/page")).andExpect(status().isUnauthorized());
+ }
  @Test void paginationPrestataireParCurseurSansLimiteDeCentEtSansFuite() throws Exception {
   db.update("""
    insert into booking(client_id,provider_id,service_id,starts_at,ends_at,expires_at,status)

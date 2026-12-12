@@ -67,6 +67,13 @@ class AccountService {
   db.update("delete from password_reset where user_id=?",id);demoMailbox.remove(actor);
  }
  List<UserDto> all(){return db.query("select id,email,role,enabled from app_user order by id",(r,n)->new UserDto(r.getLong(1),r.getString(2),r.getString(3),r.getBoolean(4)));}
+ record UserPage(List<UserDto> items,boolean hasMore){}
+ @Transactional(readOnly=true) UserPage searchUsers(String q,int limit,long afterId){
+  String term=q==null?"":q.strip();
+  if(term.length()>254||limit<1||limit>50||afterId<0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Recherche ou pagination invalide.");
+  var rows=db.query("select id,email,role,enabled from app_user where id>? and (position(lower(?) in lower(email))>0 or position(lower(?) in lower(role))>0) order by id limit ?",(r,n)->new UserDto(r.getLong(1),r.getString(2),r.getString(3),r.getBoolean(4)),afterId,term,term,limit+1);
+  return new UserPage(rows.stream().limit(limit).toList(),rows.size()>limit);
+ }
  @Transactional void setEnabled(String actor,long id,boolean enabled){
   var users=db.query("select id,email,role from app_user where id=? for update",(r,n)->new UserDto(r.getLong(1),r.getString(2),r.getString(3),true),id);
   if(users.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);

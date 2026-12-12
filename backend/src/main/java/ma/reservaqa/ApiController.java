@@ -26,6 +26,7 @@ class ApiController {
  record PasswordChange(String currentPassword,String newPassword){}
  @PostMapping("/account/password") @ResponseStatus(HttpStatus.NO_CONTENT) void changePassword(Principal p,@RequestBody PasswordChange r){if(r==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.changePassword(p.getName(),r.currentPassword(),r.newPassword());}
  @GetMapping("/admin/users") List<AccountService.UserDto> users(){return accounts.all();}
+ @GetMapping("/admin/users/page") AccountService.UserPage searchUsers(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return accounts.searchUsers(q,limit,afterId);}
  record EnabledRequest(Boolean enabled){}
  @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
