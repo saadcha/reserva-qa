@@ -14,8 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview; private final PublicCatalogService publicCatalog;
- ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview,PublicCatalogService publicCatalog){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;this.publicCatalog=publicCatalog;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview; private final PublicCatalogService publicCatalog; private final AdminMonitoringService monitoring;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview,PublicCatalogService publicCatalog,AdminMonitoringService monitoring){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;this.publicCatalog=publicCatalog;this.monitoring=monitoring;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) void register(@RequestBody AccountService.Registration r){accounts.register(r);}
@@ -27,9 +27,13 @@ class ApiController {
  @PostMapping("/account/password") @ResponseStatus(HttpStatus.NO_CONTENT) void changePassword(Principal p,@RequestBody PasswordChange r){if(r==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.changePassword(p.getName(),r.currentPassword(),r.newPassword());}
  @GetMapping("/admin/users") List<AccountService.UserDto> users(){return accounts.all();}
  @GetMapping("/admin/users/page") AccountService.UserPage searchUsers(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return accounts.searchUsers(q,limit,afterId);}
+ @GetMapping("/admin/providers/page") AdminMonitoringService.Page<AdminMonitoringService.Provider> adminProviders(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return monitoring.providers(q,status,limit,afterId);}
+ @GetMapping("/admin/services/page") AdminMonitoringService.Page<AdminMonitoringService.Offering> adminServices(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return monitoring.offerings(q,status,limit,afterId);}
+ @GetMapping("/admin/bookings/page") AdminMonitoringService.Page<AdminMonitoringService.Booking> adminBookings(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){service.expire();return monitoring.bookings(q,status,limit,afterId);}
  record EnabledRequest(Boolean enabled){}
  @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
+ @GetMapping("/simulated-emails") List<OverviewService.SimulatedEmail> simulatedEmails(Principal p){service.expire();return overview.simulatedEmails(p.getName());}
  @GetMapping("/notifications") List<OverviewService.Notice> notifications(Principal p){service.expire();return overview.notices(p.getName());}
  @PostMapping("/notifications/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void markRead(Principal p,@PathVariable long id){overview.markRead(p.getName(),id);}
  @PostMapping("/notifications/read-all") Map<String,Integer> readAll(Principal p){return Map.of("updated",overview.markAllRead(p.getName()));}

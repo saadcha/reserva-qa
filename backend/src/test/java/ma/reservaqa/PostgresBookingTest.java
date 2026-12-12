@@ -61,6 +61,42 @@ class PostgresBookingTest {
   mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
  }
+ @Test void emailsSimulesPropresAuDestinataireEtSuiventLesEvenements() throws Exception {
+  var booking=service.create(a,serviceId,start);
+  assertTrue(service.pay(a,booking.id()));
+  service.reschedule(a,booking.id(),start.plus(2,ChronoUnit.DAYS));
+  service.cancel(a,booking.id());
+  var emails=overview.simulatedEmails(a);
+  assertEquals(java.util.List.of("CANCELLED","RESCHEDULED","CONFIRMED","CREATED"),emails.stream().filter(e->e.bookingId()==booking.id()).map(OverviewService.SimulatedEmail::kind).toList());
+  assertTrue(emails.get(0).body().contains("aucun message réel"));
+  assertTrue(overview.simulatedEmails(b).stream().noneMatch(e->e.bookingId()==booking.id()));
+  assertEquals(4,overview.simulatedEmails(providerEmail).stream().filter(e->e.bookingId()==booking.id()).count());
+  mvc.perform(get("/api/simulated-emails").with(user(a).roles("CLIENT"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].kind").value("CANCELLED"));
+  mvc.perform(get("/api/simulated-emails").with(user(b).roles("CLIENT"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  mvc.perform(get("/api/simulated-emails")).andExpect(status().isUnauthorized());
+ }
+ @Test void supervisionAdminProtegeeEtFiltree() throws Exception {
+  String unique="cabinet-"+UUID.randomUUID();
+  db.update("update provider_profile set display_name=?,city='Agadir' where provider_id=?",unique,providerId);
+  db.update("update service_catalog set name='Consultation spécialisée',category='TestQA' where id=?",serviceId);
+  var book=service.create(a,serviceId,start);
+  var admin=user("admin@example.test").roles("ADMIN");
+  mvc.perform(get("/api/admin/providers/page").with(admin).param("q",unique).param("status","ACTIVE"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(providerId)).andExpect(jsonPath("$.items[0].passwordHash").doesNotExist());
+  mvc.perform(get("/api/admin/services/page").with(admin).param("q",unique).param("status","ACTIVE"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(serviceId));
+  mvc.perform(get("/api/admin/bookings/page").with(admin).param("q",unique).param("status","PENDING"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(book.id())).andExpect(jsonPath("$.items[0].clientEmail").value(a));
+  mvc.perform(get("/api/admin/bookings/page").with(admin).param("q",unique).param("status","CONFIRMED"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+  mvc.perform(get("/api/admin/services/page").with(admin).param("status","BAD" )).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/admin/providers/page").with(admin).param("limit","51")).andExpect(status().isBadRequest());
+  for(String path:java.util.List.of("providers","services","bookings")){
+   mvc.perform(get("/api/admin/"+path+"/page")).andExpect(status().isUnauthorized());
+   mvc.perform(get("/api/admin/"+path+"/page").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+   mvc.perform(get("/api/admin/"+path+"/page").with(user(providerEmail).roles("PROVIDER"))).andExpect(status().isForbidden());
+  }
+ }
  @Test void rechercheAdministrationPagineeEtProtegee() throws Exception {
   String prefix="search-"+UUID.randomUUID().toString();
   db.update("insert into app_user(email,password_hash,role) select ? || '-' || n || '@example.test', ?, 'CLIENT' from generate_series(1,45) n",prefix,encoder.encode("DemoClient123!"));
