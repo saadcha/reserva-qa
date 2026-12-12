@@ -1,0 +1,41 @@
+{
+  "target": "isolated local reserva_e2e, 1-minute slot search",
+  "security_checks": [
+    {
+      "check": "anonymous admin denied",
+      "http": 401
+    },
+    {
+      "check": "anonymous dashboard denied",
+      "http": 401
+    },
+    {
+      "check": "self-registration as admin denied",
+      "http": 400
+    },
+    {
+      "check": "client login",
+      "http": 204
+    },
+    {
+      "check": "client admin denied",
+      "http": 403
+    },
+    {
+      "check": "csrf required",
+      "http": 403
+    },
+    {
+      "check": "client mailbox denied",
+      "http": 403
+    }
+  ],
+  "performance": {
+    "requests": 60,
+    "concurrency": 4,
+    "errors": 0,
+    "median_ms": 22.29,
+    "p95_ms": 136.19,
+    "max_ms": 147.65
+  }
+}

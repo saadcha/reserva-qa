@@ -35,7 +35,7 @@ class SecurityConfig {
    chain.doFilter(req,res);
   }};
   http.csrf(c->c.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
-   .authorizeHttpRequests(a->a.requestMatchers("/api/health","/api/csrf","/api/auth/login","/api/auth/register","/api/auth/reset-request","/api/auth/reset","/api/services","/api/services/*/availability","/api/services/*/slots").permitAll().requestMatchers("/api/admin/**").hasRole("ADMIN").requestMatchers("/api/provider/**").hasRole("PROVIDER").requestMatchers("/api/bookings/**").hasRole("CLIENT").anyRequest().authenticated())
+   .authorizeHttpRequests(a->a.requestMatchers("/error","/api/health","/api/csrf","/api/auth/login","/api/auth/register","/api/auth/reset-request","/api/auth/reset","/api/services","/api/services/*/availability","/api/services/*/slots").permitAll().requestMatchers("/api/admin/**").hasRole("ADMIN").requestMatchers("/api/provider/**").hasRole("PROVIDER").requestMatchers("/api/bookings/**").hasRole("CLIENT").anyRequest().authenticated())
    .addFilterBefore(checkVersion,AuthorizationFilter.class)
    .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.sendError(HttpStatus.UNAUTHORIZED.value())).accessDeniedHandler((req,res,ex)->res.sendError(403)))
    .formLogin(f->f.loginProcessingUrl("/api/auth/login").successHandler((req,res,a)->res.setStatus(204)).failureHandler((req,res,e)->res.sendError(401)))

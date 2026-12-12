@@ -36,7 +36,7 @@ class AvailabilityService {
  List<Range> freeSlots(long serviceId,LocalDate date){return freeSlots(serviceId,date,15);}
  @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
  List<Range> freeSlots(long serviceId,LocalDate date,int step){
-  if(step!=5&&step!=15&&step!=30)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pas autorisés : 5, 15 ou 30 minutes.");
+  if(step!=1&&step!=5&&step!=15&&step!=30)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pas autorisés : 1, 5, 15 ou 30 minutes.");
   Instant now=db.queryForObject("select transaction_timestamp()",OffsetDateTime.class).toInstant();
   LocalDate today=now.atZone(TimeRules.ZONE).toLocalDate();
   if(date==null||date.isBefore(today)||date.isAfter(today.plusDays(90)))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date hors plage : aujourd’hui à 90 jours.");

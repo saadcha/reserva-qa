@@ -41,4 +41,11 @@ class CatalogService {
   long p=availability.providerForEmail(email);availability.lockProvider(p);ensureEditable(p,id);
   db.update("update service_catalog set active=false where id=? and provider_id=?",id,p);
  }
+ @Transactional Item reactivate(String email,long id){
+  long p=availability.providerForEmail(email);availability.lockProvider(p);
+  var rows=db.query("update service_catalog set active=true where id=? and provider_id=? and not active returning *",this::item,id,p);
+  if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Service archivé introuvable.");
+  return rows.get(0);
+ }
+
 }

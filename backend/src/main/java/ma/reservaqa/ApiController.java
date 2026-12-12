@@ -31,6 +31,7 @@ class ApiController {
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
  @GetMapping("/notifications") List<OverviewService.Notice> notifications(Principal p){service.expire();return overview.notices(p.getName());}
  @PostMapping("/notifications/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void markRead(Principal p,@PathVariable long id){overview.markRead(p.getName(),id);}
+ @PostMapping("/notifications/read-all") Map<String,Integer> readAll(Principal p){return Map.of("updated",overview.markAllRead(p.getName()));}
  @GetMapping("/dashboard") OverviewService.Dashboard dashboard(Principal p){service.expire();return overview.dashboard(p.getName());}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
  @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date,@RequestParam(defaultValue="15") int step){return availability.freeSlots(id,date,step);}
@@ -63,6 +64,7 @@ class ApiController {
  @PostMapping("/provider/services") @ResponseStatus(HttpStatus.CREATED) CatalogService.Item addService(Principal p,@RequestBody CatalogService.Input r){return catalog.create(p.getName(),r);}
  @PutMapping("/provider/services/{id}") CatalogService.Item updateService(Principal p,@PathVariable long id,@RequestBody CatalogService.Input r){return catalog.update(p.getName(),id,r);}
  @DeleteMapping("/provider/services/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) void archiveService(Principal p,@PathVariable long id){catalog.archive(p.getName(),id);}
+ @PostMapping("/provider/services/{id}/reactivate") CatalogService.Item reactivateService(Principal p,@PathVariable long id){return catalog.reactivate(p.getName(),id);}
  record WindowRequest(Integer day,java.time.LocalTime start,java.time.LocalTime end){}
  @GetMapping("/provider/availability") List<AvailabilityService.Window> myWindows(Principal p){return availability.windows(availability.providerForEmail(p.getName()));}
  @PostMapping("/provider/availability") @ResponseStatus(HttpStatus.CREATED) AvailabilityService.Window addWindow(Principal p,@RequestBody WindowRequest r){if(r==null||r.day()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);return availability.addWindow(p.getName(),r.day(),r.start(),r.end());}

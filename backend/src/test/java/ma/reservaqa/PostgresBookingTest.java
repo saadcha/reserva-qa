@@ -271,4 +271,39 @@ class PostgresBookingTest {
   mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",day.toString()).param("step","30")).andExpect(status().isOk());
  }
 
+ @Test void instantanePrixResisteAuReportEtAuxModifications(){
+  var original=service.create(a,serviceId,start);
+  assertEquals("Test",original.serviceName());assertEquals("150.00",original.priceMad());
+  var moved=service.reschedule(a,original.id(),start.plus(2,ChronoUnit.HOURS));
+  assertEquals("150.00",moved.priceMad());service.cancel(a,original.id());
+  catalog.update(providerEmail,serviceId,new CatalogService.Input("Nouveau nom",60,new java.math.BigDecimal("250.00")));
+  var historique=service.mine(a).stream().filter(x->x.id()==original.id()).findFirst().orElseThrow();
+  assertEquals("Test",historique.serviceName());assertEquals("150.00",historique.priceMad());
+  assertThrows(org.springframework.dao.DataAccessException.class,()->db.update("update booking set price_mad_snapshot=1 where id=?",original.id()));
+  assertEquals("250.00",service.create(b,serviceId,start).priceMad());
+ }
+ @Test void reactiverServiceUniquementProprietaire() throws Exception {
+  catalog.archive(providerEmail,serviceId);
+  String other="p-"+UUID.randomUUID()+"@example.test";db.update("insert into app_user(email,password_hash,role) values (?,?,'PROVIDER')",other,encoder.encode("x"));
+  mvc.perform(post("/api/provider/services/"+serviceId+"/reactivate").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isForbidden());
+  mvc.perform(post("/api/provider/services/"+serviceId+"/reactivate").with(user(other).roles("PROVIDER")).with(csrf())).andExpect(status().isNotFound());
+  mvc.perform(post("/api/provider/services/"+serviceId+"/reactivate").with(user(providerEmail).roles("PROVIDER"))).andExpect(status().isForbidden());
+  mvc.perform(post("/api/provider/services/"+serviceId+"/reactivate").with(user(providerEmail).roles("PROVIDER")).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+  assertTrue(service.services().stream().anyMatch(x->x.id()==serviceId));
+ }
+ @Test void notificationsToutLireIsolentLesDestinataires() throws Exception {
+  service.create(a,serviceId,start);assertEquals(1,overview.dashboard(a).unreadNotifications());assertEquals(1,overview.dashboard(providerEmail).unreadNotifications());
+  mvc.perform(post("/api/notifications/read-all").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.updated").value(1));
+  assertEquals(0,overview.dashboard(a).unreadNotifications());assertEquals(1,overview.dashboard(providerEmail).unreadNotifications());
+ }
+ @Test void rechercheMinuteEtFrontieres(){
+  var day=java.time.LocalDate.now(TimeRules.ZONE).plusDays(10);var minute=day.atTime(10,1).atZone(TimeRules.ZONE).toInstant();
+  assertTrue(availability.freeSlots(serviceId,day,1).stream().anyMatch(x->x.start().equals(minute)));
+  assertFalse(availability.freeSlots(serviceId,day,5).stream().anyMatch(x->x.start().equals(minute)));
+  var leave=availability.addLeave(providerEmail,minute.plus(60,ChronoUnit.MINUTES),minute.plus(90,ChronoUnit.MINUTES));
+  assertTrue(availability.freeSlots(serviceId,day,1).stream().anyMatch(x->x.start().equals(minute)));
+  assertFalse(availability.freeSlots(serviceId,day,1).stream().anyMatch(x->x.start().equals(minute.plus(1,ChronoUnit.MINUTES))));
+  availability.removeLeave(providerEmail,leave.id());
+ }
+
 }
