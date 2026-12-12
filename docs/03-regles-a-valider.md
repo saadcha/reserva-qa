@@ -15,7 +15,7 @@ Les décisions ci-dessous ont été validées pour la conception. **Validé ne s
 
 ## Autres éléments encore ouverts
 
-- Les horaires hebdomadaires et congés sont contrôlés, mais une recherche complète des créneaux libres reste à construire. Les horaires traversant minuit ou un changement de décalage ne sont pas pris en charge.
+- La recherche par date propose les départs sur une grille de 15 minutes, pour aujourd’hui à 90 jours inclus ; d’autres départs peuvent être réservables par saisie libre. Les résultats sont indicatifs et revérifiés à la réservation. Les horaires traversant minuit ou un changement de décalage ne sont pas pris en charge.
 - Inscription, réinitialisation de mot de passe et administration des utilisateurs restent à construire ; les comptes actuels sont des comptes fictifs initialisés seulement avec le profil `demo`.
 - Définir délai d’expiration de session, gestion des comptes et sécurité pour une éventuelle cible non locale. Le socle utilise des sessions HTTP et CSRF, pas JWT.
 - Définir les notifications simulées et la gestion des données ; aucune donnée réelle.

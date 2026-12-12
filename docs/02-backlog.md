@@ -9,7 +9,7 @@ Statuts : À faire / En cours / Fait. Un élément Fait doit avoir une preuve v�
 | S2 | Haute | PostgreSQL local et base de test distincte, Flyway, documentation sans Docker | Première version vérifiée localement |
 | S3 | Haute | Authentification, rôles, permissions et tests | Partiel : connexion fictive, rôles et CSRF ; inscription et récupération à faire |
 | S4 | Haute | Gestion des services, horaires et congés | Partiel : horaires et congés implémentés ; gestion des services à faire |
-| S5 | Critique | Recherche et réservation avec protection PostgreSQL contre les chevauchements | Partiel : réservation et concurrence vérifiées ; recherche complète de créneaux à faire |
+| S5 | Critique | Recherche et réservation avec protection PostgreSQL contre les chevauchements | Partiel : recherche par date sur grille de 15 min et réservation avec concurrence vérifiées ; recherche hors grille à faire |
 | S6 | Haute | Annulation et report ; limites temporelles testées | Implémentés et testés localement |
 | S7 | Moyenne | Paiement et notifications simulés, expiration | Partiel : paiement fictif et expiration ; notifications à faire |
 | S8 | Basse | Tableau de bord | À faire |

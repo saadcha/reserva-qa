@@ -32,7 +32,7 @@ jobs:
           RESERVA_TEST_DB_PASSWORD: ci-local-only
         run: |
           mvn -B test
-          python3 -c "import xml.etree.ElementTree as E; r=E.parse('target/surefire-reports/TEST-ma.reservaqa.PostgresBookingTest.xml').getroot(); assert int(r.attrib['tests']) >= 13 and int(r.attrib['skipped']) == 0, r.attrib"
+          python3 -c "import xml.etree.ElementTree as E; r=E.parse('target/surefire-reports/TEST-ma.reservaqa.PostgresBookingTest.xml').getroot(); assert int(r.attrib['tests']) >= 15 and int(r.attrib['skipped']) == 0, r.attrib"
   frontend:
     name: TypeScript et React
     runs-on: ubuntu-24.04

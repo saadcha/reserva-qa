@@ -31,6 +31,32 @@ class AvailabilityService {
   Boolean unavailable=db.queryForObject("select exists(select 1 from provider_leave where provider_id=? and starts_at < ? and ends_at > ?)",Boolean.class,provider,TimeRules.utc(end),TimeRules.utc(start));
   if(Boolean.TRUE.equals(unavailable))throw new ResponseStatusException(HttpStatus.CONFLICT,"Prestataire en congé.");
  }
+ // Instantané indicatif : la réservation reste la seule opération qui garantit le créneau.
+ @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ List<Range> freeSlots(long serviceId,LocalDate date){
+  Instant now=db.queryForObject("select transaction_timestamp()",OffsetDateTime.class).toInstant();
+  LocalDate today=now.atZone(TimeRules.ZONE).toLocalDate();
+  if(date==null||date.isBefore(today)||date.isAfter(today.plusDays(90)))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date hors plage : aujourd’hui à 90 jours.");
+  var catalog=db.query("select provider_id,duration_minutes from service_catalog where id=?",(r,n)->new long[]{r.getLong(1),r.getInt(2)},serviceId);
+  if(catalog.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Service introuvable.");
+  long provider=catalog.get(0)[0];long duration=catalog.get(0)[1];
+  var windows=windows(provider);var dayStart=date.atStartOfDay(TimeRules.ZONE).toInstant();var dayEnd=date.plusDays(1).atStartOfDay(TimeRules.ZONE).toInstant();
+  var blocked=db.query("""
+   select starts_at,ends_at from provider_leave where provider_id=? and starts_at < ? and ends_at > ?
+   union all select starts_at,ends_at from booking where provider_id=? and starts_at < ? and ends_at > ?
+    and (status='CONFIRMED' or (status='PENDING' and expires_at > ?))
+   """,(r,n)->new Range(r.getObject(1,OffsetDateTime.class).toInstant(),r.getObject(2,OffsetDateTime.class).toInstant()),provider,TimeRules.utc(dayEnd),TimeRules.utc(dayStart),provider,TimeRules.utc(dayEnd),TimeRules.utc(dayStart),TimeRules.utc(now));
+  var result=new java.util.ArrayList<Range>();
+  for(int minute=0;minute<24*60;minute+=15){
+   var local=date.atStartOfDay().plusMinutes(minute);var offsets=TimeRules.ZONE.getRules().getValidOffsets(local);
+   if(offsets.size()!=1)continue;
+   var start=local.atOffset(offsets.get(0)).toInstant();var end=start.plus(Duration.ofMinutes(duration));
+   var endLocal=end.atZone(TimeRules.ZONE).toLocalDateTime();
+   if(TimeRules.ZONE.getRules().getValidOffsets(endLocal).size()!=1||!start.isAfter(now)||!covered(windows,start,end))continue;
+   if(blocked.stream().noneMatch(b->b.start().isBefore(end)&&b.end().isAfter(start)))result.add(new Range(start,end));
+  }
+  return result;
+ }
  @Transactional Window addWindow(String email,int day,LocalTime start,LocalTime end){
   if(day<1||day>7||start==null||end==null||!start.isBefore(end))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Horaire invalide.");
   long p=providerForEmail(email);lockProvider(p);

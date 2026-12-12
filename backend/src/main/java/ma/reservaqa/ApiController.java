@@ -19,6 +19,7 @@ class ApiController {
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
+ @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date){return availability.freeSlots(id,date);}
  @GetMapping("/services/{id}/availability") List<AvailabilityService.Window> serviceWindows(@PathVariable long id){return availability.windows(availability.providerForService(id));}
  record BookingRequest(Long serviceId,Instant start,LocalDateTime localStart){}
  private Instant requestedTime(Instant start,LocalDateTime local){

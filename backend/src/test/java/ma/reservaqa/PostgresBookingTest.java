@@ -153,4 +153,28 @@ class PostgresBookingTest {
   assertEquals("CANCELLED",db.queryForObject("select status from booking where id=?",String.class,booking.id()));
  }
 
+ @Test void rechercheCreneauxRespecteReservationsCongesEtExpiration() throws Exception {
+  var day=java.time.LocalDate.now(TimeRules.ZONE).plusDays(10);
+  var base=day.atTime(10,0).atZone(TimeRules.ZONE).toInstant();
+  var booking=service.create(a,serviceId,base);
+  var leave=availability.addLeave(providerEmail,base.plus(2,ChronoUnit.HOURS),base.plus(3,ChronoUnit.HOURS));
+  var slots=availability.freeSlots(serviceId,day);
+  assertFalse(slots.stream().anyMatch(x->x.start().equals(base)));
+  assertFalse(slots.stream().anyMatch(x->x.start().equals(base.minus(30,ChronoUnit.MINUTES))));
+  assertTrue(slots.stream().anyMatch(x->x.start().equals(base.plus(1,ChronoUnit.HOURS))));
+  assertFalse(slots.stream().anyMatch(x->x.start().equals(base.plus(2,ChronoUnit.HOURS))));
+  db.update("update booking set expires_at=clock_timestamp()-interval '1 second' where id=?",booking.id());
+  assertTrue(availability.freeSlots(serviceId,day).stream().anyMatch(x->x.start().equals(base)));
+  availability.removeLeave(providerEmail,leave.id());
+  assertTrue(availability.freeSlots(serviceId,day).stream().anyMatch(x->x.start().equals(base.plus(2,ChronoUnit.HOURS))));
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",day.toString())).andExpect(status().isOk()).andExpect(jsonPath("$[0].start").exists());
+ }
+ @Test void rechercheCreneauxValideDateEtService() throws Exception {
+  var today=java.time.LocalDate.now(TimeRules.ZONE);
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",today.minusDays(1).toString())).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",today.plusDays(91).toString())).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/services/999999999/slots").param("date",today.plusDays(10).toString())).andExpect(status().isNotFound());
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date","incorrect")).andExpect(status().isBadRequest());
+ }
+
 }
