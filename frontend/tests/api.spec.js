@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('API : contrôle des droits, CSRF et recherche',async({request})=>{
   expect((await request.get('/api/dashboard')).status()).toBe(401);
-  expect((await request.post('/api/auth/login',{form:{username:'client@example.test',password:'DemoClient123!'}})).status()).toBe(401);
+  expect((await request.post('/api/auth/login',{form:{username:'client@example.test',password:'DemoClient123!'}})).status()).toBe(403);
   const csrf=await (await request.get('/api/csrf')).json();
   const invalidRole=await request.post('/api/auth/register',{headers:{[csrf.headerName]:csrf.token},data:{email:'bad-role@example.test',password:'Fictif12345!',role:'ADMIN'}});
   expect(invalidRole.status()).toBe(400);
