@@ -1,36 +1,61 @@
 # ReservaQA — projet PFE Dev + QA
 
-Projet fictif de plateforme de réservation, prévu sur 16 semaines. Stack retenue : React / TypeScript, API Java 21 / Spring Boot et PostgreSQL. **Sans Docker.**
+Projet fictif de plateforme de réservation. Stack retenue : React / TypeScript, API Java 21 / Spring Boot et PostgreSQL. **Sans Docker.** Le projet est en construction ; ce n’est pas une application de production.
 
-## État réel du projet
+## Première tranche livrée
 
-Démarrage : cadrage et socle technique. L’interface actuelle est une présentation du projet et non une application de réservation utilisable. L’API propose uniquement `GET /api/health`. Les comptes, les services, les réservations, PostgreSQL, l’authentification et les tests métier ne sont pas encore implémentés. Aucun résultat manuel n’est revendiqué. Toutes les données à venir doivent être fictives.
+- Connexion de démonstration par session et protection CSRF ; un service fictif.
+- Création d’une réservation en attente, expiration après 15 minutes, paiement **simulé**, confirmation automatique et liste des réservations du client.
+- Dates stockées comme instants, saisie et affichage en `Africa/Casablanca` ; les heures locales ambiguës ou inexistantes sont refusées.
+- Prévention des chevauchements par contrainte d’exclusion PostgreSQL (`btree_gist`, intervalles `[début, fin)`), contrôlée aussi lors de demandes simultanées.
+- Expiration vérifiée par tâche planifiée, avant réservation et paiement, et lors de la consultation ; les écritures paiement / expiration reposent sur le verrouillage des lignes et l’horloge PostgreSQL.
 
-## Démarrage local du socle
+**Pas encore disponibles :** inscription et réinitialisation du mot de passe, services multiples gérés par le prestataire, horaires et congés, recherche de disponibilités, annulation, report, notifications, tableau de bord, vraie gestion des paiements, clés d’idempotence, audit complet et campagne manuelle. Les pages affichent un avertissement : un créneau accepté n’est pas encore vérifié contre des horaires ou congés. Les règles validées mais non développées sont dans [les décisions métier](docs/03-regles-a-valider.md).
 
-Prérequis : Java 21, Maven 3.9+, Node.js 20 et npm. PostgreSQL sera ajouté dans une étape ultérieure ; il n’est pas nécessaire pour ce socle.
+## Lancer sans Docker
+
+Prérequis : Java 21, Maven 3.9+, Node.js 20, npm et PostgreSQL avec l’extension `btree_gist` disponible. Créer deux bases vides distinctes **réservées à ce projet**, `reserva_dev` et `reserva_test`, et un utilisateur dédié. Le propriétaire de chaque base doit avoir les droits requis pour la migration initiale et l’installation de l’extension PostgreSQL `btree_gist`. Ne pas utiliser de base réelle. Éviter de versionner les mots de passe.
+
+Exemple après création de `reserva_dev` sur un PostgreSQL local :
 
 ```sh
 cd backend
+export RESERVA_DB_URL='jdbc:postgresql://localhost:5432/reserva_dev'
+export RESERVA_DB_USER='votre_utilisateur_local'
+export RESERVA_DB_PASSWORD='votre_mot_de_passe_local'
+export SPRING_PROFILES_ACTIVE=demo
 mvn spring-boot:run
 ```
+
 Dans un autre terminal :
+
 ```sh
 cd frontend
 npm ci
 npm run dev
 ```
-Ouvrir l’URL Vite affichée. Le proxy Vite transmet `/api` à l’API sur le port 8091 ; `API_PROXY_TARGET` peut être défini côté serveur Vite. Vérifier l’API : `curl http://localhost:8091/api/health`.
 
-## Vérifications
+Ouvrir l’adresse affichée par Vite. Le proxy `/api` cible par défaut le port 8091 ; `API_PROXY_TARGET` peut le changer **côté serveur Vite**. L’API crée automatiquement les tables via Flyway sur une base vide. Pour la démo uniquement : `client@example.test` / `DemoClient123!`. Ces identifiants publics et le profil `demo` ne doivent jamais servir à une application réelle ou à une base contenant des données personnelles.
 
-`cd backend && mvn test` : premier test HTTP du socle. `cd frontend && npm ci && npm run build` : vérification TypeScript et compilation. Les tests réels et leurs résultats seront documentés au fur et à mesure.
+## Tests
 
-## Cadrage
+```sh
+cd backend
+export RESERVA_TEST_DB_URL='jdbc:postgresql://localhost:5432/reserva_test'
+export RESERVA_TEST_DB_USER='votre_utilisateur_de_test'
+export RESERVA_TEST_DB_PASSWORD='votre_mot_de_passe_de_test'
+mvn test
+```
+
+Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et le nom de la base est **exactement** `reserva_test`. Ils créent des données fictives dans cette base : ne jamais l’utiliser pour autre chose. Sans cette variable, ils sont **ignorés**, et seul le test du socle peut réussir. La CI vérifie explicitement qu’ils ne sont pas ignorés.
+
+`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Le test manuel QA reste à réaliser.
+
+## Documentation
 
 - [Fiche PFE adaptée](docs/01-fiche-pfe.md)
-- [Backlog et jalons](docs/02-backlog.md)
-- [Règles à valider](docs/03-regles-a-valider.md)
+- [Backlog](docs/02-backlog.md)
+- [Décisions métier et éléments non implémentés](docs/03-regles-a-valider.md)
 - [Stratégie QA initiale](docs/04-strategie-qa.md)
 
-Ce dépôt n’a pas encore été publié sur GitHub. Aucune réservation, paiement, notification ou protection de concurrence n’est encore fournie.
+La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. Les résultats d’un run ne sont revendiqués qu’une fois effectivement exécutés.

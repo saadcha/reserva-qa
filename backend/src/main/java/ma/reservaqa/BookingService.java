@@ -1,0 +1,44 @@
+package ma.reservaqa;
+import java.time.*;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+class BookingService {
+ private final JdbcTemplate db;
+ BookingService(JdbcTemplate db){this.db=db;}
+ record ServiceDto(long id,long providerId,String name,int durationMinutes,String priceMad){}
+ record BookingDto(long id,long serviceId,Instant start,Instant end,Instant expiresAt,String status){}
+ List<ServiceDto> services(){return db.query("select id,provider_id,name,duration_minutes,price_mad from service_catalog order by id",(r,n)->new ServiceDto(r.getLong(1),r.getLong(2),r.getString(3),r.getInt(4),r.getBigDecimal(5).toPlainString()));}
+ private BookingDto booking(java.sql.ResultSet r,int n)throws java.sql.SQLException{return new BookingDto(r.getLong("id"),r.getLong("service_id"),r.getObject("starts_at",OffsetDateTime.class).toInstant(),r.getObject("ends_at",OffsetDateTime.class).toInstant(),r.getObject("expires_at",OffsetDateTime.class).toInstant(),r.getString("status"));}
+ @Scheduled(fixedDelayString="${reserva.expiration.interval-ms:30000}")
+ @Transactional public void expire(){db.update("update booking set status='EXPIRED' where status='PENDING' and expires_at <= clock_timestamp()");}
+ @Transactional BookingDto create(String email,long serviceId,Instant start){
+  if(start==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date requise.");
+  // L'horloge de PostgreSQL fait autorité ; aucune règle de disponibilité n'est encore implémentée.
+  db.update("update booking set status='EXPIRED' where status='PENDING' and expires_at <= clock_timestamp()");
+  var created=db.query("""
+   insert into booking(client_id,provider_id,service_id,starts_at,ends_at,expires_at,status)
+   select u.id,s.provider_id,s.id,?,? + (s.duration_minutes * interval '1 minute'),clock_timestamp()+interval '15 minutes','PENDING'
+   from app_user u cross join service_catalog s
+   where u.email=? and u.role='CLIENT' and s.id=? and ? > clock_timestamp()
+   returning *
+   """,this::booking,OffsetDateTime.ofInstant(start,ZoneOffset.UTC),OffsetDateTime.ofInstant(start,ZoneOffset.UTC),email,serviceId,OffsetDateTime.ofInstant(start,ZoneOffset.UTC));
+  if(created.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Service ou horaire invalide.");
+  return created.get(0);
+ }
+ @Transactional(readOnly=true) List<BookingDto> mine(String email){return db.query("select b.* from booking b join app_user u on u.id=b.client_id where u.email=? order by b.id desc",this::booking,email);}
+ @Transactional boolean pay(String email,long id){
+  var locked=db.query("select b.id from booking b join app_user u on u.id=b.client_id where b.id=? and u.email=? for update of b",(r,n)->r.getLong(1),id,email);
+  if(locked.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Réservation introuvable.");
+  int updated=db.update("update booking set status='CONFIRMED' where id=? and status='PENDING' and expires_at > clock_timestamp()",id);
+  if(updated==1)return true;
+  db.update("update booking set status='EXPIRED' where id=? and status='PENDING' and expires_at <= clock_timestamp()",id);
+  return false;
+ }
+}
