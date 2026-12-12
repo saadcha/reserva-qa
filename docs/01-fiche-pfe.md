@@ -1,5 +1,7 @@
 # Fiche PFE — ReservaQA
 
+> Cette fiche constitue le cadrage initial. Les décisions métier acceptées et leur état d’implémentation sont suivis dans [les décisions métier](03-regles-a-valider.md) ; certaines questions mentionnées ci-dessous ont depuis été tranchées.
+
 **Intitulé :** Conception, développement et assurance qualité d’une plateforme web de réservation en ligne  
 **Dépôt envisagé :** `saadcha/reserva-qa` — nom proposé, dépôt pas encore créé  
 **Durée proposée :** 16 semaines  
@@ -174,4 +176,4 @@ reserva-qa/
 └── README.md
 ```
 
-**État : document de cadrage proposé ; application, dépôt, CI et résultats de tests non encore créés ou exécutés dans le cadre de cette fiche.**
+**État de cette fiche : cadrage initial. Consulter le README et le backlog pour l’état réel du projet et les résultats vérifiés.**

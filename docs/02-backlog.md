@@ -14,6 +14,6 @@ Statuts : À faire / En cours / Fait. Un élément Fait doit avoir une preuve v�
 | S7 | Moyenne | Paiement et notifications simulés, expiration | Partiel : paiement fictif et expiration ; notifications à faire |
 | S8 | Basse | Tableau de bord | À faire |
 | S9 | Haute | Campagne manuelle, Postman / RestAssured, E2E, performance et sécurité | À faire |
-| S10 | Haute | CI sans Docker, rapports, bilan, soutenance | Workflow préparé ; vérifier son exécution sur GitHub |
+| S10 | Haute | CI sans Docker, rapports, bilan, soutenance | Première CI sans Docker réussie : [run 48987582341](https://github.com/saadcha/reserva-qa/actions/runs/48987582341) ; rapports et bilan à faire |
 
 Les règles principales sont validées ; les horaires, congés et autres questions ouvertes restent à préciser. Ne pas assimiler cette liste à des fonctionnalités déjà disponibles.

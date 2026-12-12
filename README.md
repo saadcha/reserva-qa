@@ -58,4 +58,4 @@ Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et 
 - [Décisions métier et éléments non implémentés](docs/03-regles-a-valider.md)
 - [Stratégie QA initiale](docs/04-strategie-qa.md)
 
-La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. Les résultats d’un run ne sont revendiqués qu’une fois effectivement exécutés.
+La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. Le [run de référence du commit `54cc658`](https://github.com/saadcha/reserva-qa/actions/runs/48987582341) a exécuté **8 tests backend** (dont 7 sur PostgreSQL) sans échec et compilé le frontend. Le dépôt est privé pour le moment. Ces résultats ne constituent pas une campagne QA manuelle.
