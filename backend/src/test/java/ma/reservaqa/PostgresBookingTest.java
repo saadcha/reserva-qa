@@ -129,6 +129,9 @@ class PostgresBookingTest {
    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(10)).andExpect(jsonPath("$.hasMore").value(true)).andExpect(jsonPath("$.items[0].email").doesNotExist());
   var first=service.providerPage(providerEmail,10,null,null);var last=first.items().get(first.items().size()-1);
   mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("limit","10").param("beforeStart",last.start().toString()).param("beforeId",Long.toString(last.id()))).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(10)).andExpect(jsonPath("$.items[0].id").value(service.providerPage(providerEmail,10,last.start(),last.id()).items().get(0).id()));
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("status","CANCELLED").param("limit","10")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(10)).andExpect(jsonPath("$.items[0].status").value("CANCELLED"));
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("status","PENDING")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("status","INVALIDE")).andExpect(status().isBadRequest());
   mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("limit","51")).andExpect(status().isBadRequest());
   mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("beforeId","1")).andExpect(status().isBadRequest());
   mvc.perform(get("/api/provider/bookings/page").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());

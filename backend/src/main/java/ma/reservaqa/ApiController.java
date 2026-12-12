@@ -70,7 +70,7 @@ class ApiController {
  }
  @GetMapping("/provider/profile") CatalogService.Profile providerProfile(Principal p){return catalog.profile(p.getName());}
  @PutMapping("/provider/profile") CatalogService.Profile updateProviderProfile(Principal p,@RequestBody CatalogService.Profile input){return catalog.updateProfile(p.getName(),input);}
- @GetMapping("/provider/bookings/page") BookingService.ProviderBookingPage providerBookingsPage(Principal p,@RequestParam(defaultValue="10") int limit,@RequestParam(required=false) Instant beforeStart,@RequestParam(required=false) Long beforeId){service.expire();return service.providerPage(p.getName(),limit,beforeStart,beforeId);}
+ @GetMapping("/provider/bookings/page") BookingService.ProviderBookingPage providerBookingsPage(Principal p,@RequestParam(defaultValue="10") int limit,@RequestParam(required=false) Instant beforeStart,@RequestParam(required=false) Long beforeId,@RequestParam(defaultValue="ALL") String status){service.expire();return service.providerPage(p.getName(),limit,beforeStart,beforeId,status);}
  @GetMapping("/provider/bookings") List<BookingService.BookingDto> providerBookings(Principal p){service.expire();return service.forProvider(p.getName());}
  @GetMapping("/provider/services") List<CatalogService.Item> myServices(Principal p){return catalog.mine(p.getName());}
  @PostMapping("/provider/services") @ResponseStatus(HttpStatus.CREATED) CatalogService.Item addService(Principal p,@RequestBody CatalogService.Input r){return catalog.create(p.getName(),r);}

@@ -16,8 +16,10 @@ test('inscription, recherche, réservation, paiement et notification', async ({p
   await page.getByRole('button',{name:'Chercher les créneaux'}).click();await page.locator('.slot-results button').first().click();
   await page.getByRole('button',{name:'Réserver ce créneau'}).click();await expect(page.getByText('Réservation en attente créée.',{exact:false})).toBeVisible();
   await expect(page.getByText('prix à la réservation',{exact:false})).toBeVisible();
+  await expect(page.getByLabel('Récapitulatif de réservation')).toContainText('En attente de paiement simulé');
+  await expect(page.getByLabel('Récapitulatif de réservation')).toContainText('MAD');
   await page.locator('#booking-filter').selectOption('CONFIRMED');await expect(page.getByText('Aucune réservation pour ce filtre.')).toBeVisible();await page.locator('#booking-filter').selectOption('ALL');
-  await page.getByRole('button',{name:'Payer (simulé)'}).click();await expect(page.getByText('Paiement fictif accepté',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Payer (simulé)'}).click();await expect(page.getByText('Paiement fictif accepté',{exact:false})).toBeVisible();await expect(page.getByLabel('Récapitulatif de réservation')).toHaveCount(0);
   const inbox=page.locator('.simulated-inbox');await inbox.getByRole('button',{name:'Actualiser les e-mails ↻'}).click();
   const emailMessage=inbox.locator('article').filter({hasText:'Réservation confirmée'}).first();await expect(emailMessage).toBeVisible();await emailMessage.getByRole('button',{name:'Lire'}).click();await expect(emailMessage.getByText('aucun message réel',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Actualiser le tableau ↻'}).click();
