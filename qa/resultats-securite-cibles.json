@@ -1,0 +1,65 @@
+{
+  "scope": "localhost:8092 / reserva_e2e / tests non destructifs ciblés",
+  "checks": [
+    {
+      "test": "administration anonyme",
+      "status": 401
+    },
+    {
+      "test": "notifications anonymes",
+      "status": 401
+    },
+    {
+      "test": "role admin interdit à inscription",
+      "status": 400
+    },
+    {
+      "test": "connexion avec mauvais mot de passe",
+      "status": 401
+    },
+    {
+      "test": "connexion fictive",
+      "status": 204
+    },
+    {
+      "test": "client vers administration",
+      "status": 403
+    },
+    {
+      "test": "client vers services prestataire",
+      "status": 403
+    },
+    {
+      "test": "boîte de récupération interdite",
+      "status": 403
+    },
+    {
+      "test": "écriture sans CSRF",
+      "status": 403
+    },
+    {
+      "test": "notification inconnue",
+      "status": 404
+    },
+    {
+      "test": "type identifiant invalide",
+      "status": 400
+    },
+    {
+      "test": "identité sans mot de passe",
+      "status": 200
+    },
+    {
+      "test": "réponse identité sans secret",
+      "status": "ok"
+    },
+    {
+      "test": "en-tête X-Content-Type-Options",
+      "status": "ok"
+    },
+    {
+      "test": "en-tête X-Frame-Options",
+      "status": "ok"
+    }
+  ]
+}

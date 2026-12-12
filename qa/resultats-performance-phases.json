@@ -1,0 +1,36 @@
+{
+  "target": "127.0.0.1:8092, disposable reserva_e2e",
+  "mix": "one-minute slot search / catalog / weekly windows, equal shares",
+  "phases": [
+    {
+      "workers": 2,
+      "requests": 1200,
+      "elapsed_s": 3.53,
+      "requests_per_s": 339.83,
+      "errors": 0,
+      "p50_ms": 4.43,
+      "p95_ms": 12.68,
+      "max_ms": 53.74
+    },
+    {
+      "workers": 5,
+      "requests": 1200,
+      "elapsed_s": 2.38,
+      "requests_per_s": 504.85,
+      "errors": 0,
+      "p50_ms": 7.16,
+      "p95_ms": 21.64,
+      "max_ms": 70.52
+    },
+    {
+      "workers": 10,
+      "requests": 1200,
+      "elapsed_s": 2.15,
+      "requests_per_s": 558.52,
+      "errors": 0,
+      "p50_ms": 13.97,
+      "p95_ms": 38.19,
+      "max_ms": 160.94
+    }
+  ]
+}

@@ -20,6 +20,12 @@ test('inscription, recherche, réservation, paiement et notification', async ({p
   await page.getByRole('button',{name:'Actualiser le tableau ↻'}).click();
   const notice=page.locator('.overview article').filter({hasText:'Réservation confirmée'}).first();await expect(notice).toBeVisible();
   await notice.getByRole('button',{name:'Marquer comme lue'}).click();await expect(notice.locator('span')).toHaveText(/· Lue$/);
+  const row=page.locator('.booking-list article').filter({hasText:'Confirmée'}).first();await row.getByRole('button',{name:'Reporter'}).click();
+  const date=new Date(`${weekdayInTwoWeeks()}T12:00:00Z`);date.setUTCDate(date.getUTCDate()+7);
+  await row.locator('input[type="datetime-local"]').fill(`${date.toISOString().slice(0,10)}T15:00`);
+  await row.getByRole('button',{name:'Confirmer le report'}).click();await expect(page.getByText('Réservation reportée.')).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Annuler',exact:true}).click();await expect(page.getByText('Réservation annulée.')).toBeVisible();
+
 });
 test('espaces prestataire et administrateur visibles après connexion', async({page})=>{
   await page.goto('/');await page.locator('#login-email').fill('prestataire@example.test');await page.locator('#login-password').fill('DemoPrestataire123!');await page.getByRole('button',{name:'Se connecter'}).click();

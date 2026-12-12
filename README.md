@@ -84,7 +84,8 @@ Le compte PostgreSQL doit pouvoir installer `btree_gist`. La configuration refus
 - [Stratégie QA initiale](docs/04-strategie-qa.md)
 - [Cas et résultats QA — services prestataire](docs/05-qa-services.md)
 - [Cas QA — notifications, tableau de bord et recherche](docs/10-qa-notifications-dashboard.md)
-- [Vérifications sécurité et performance](docs/11-securite-performance.md)
+- [Vérifications sécurité et performance](docs/11-securite-performance.md) et [approfondissement QA](docs/13-approfondissement-qa.md)
+- [Grille appareils réels à exécuter](docs/12-appareils-reels.md)
 - [Plan de test](docs/06-plan-test.md) et [campagne manuelle à exécuter](docs/07-cas-campagne-manuelle.md)
 - [Rapport et modèle d’anomalie](docs/08-rapport-campagne-et-anomalies.md) ; [preuves d’automatisation](docs/09-preuves-automatisation.md)
 
