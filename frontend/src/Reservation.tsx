@@ -14,7 +14,7 @@ const date = (x:string)=>new Intl.DateTimeFormat('fr-MA',{dateStyle:'medium',tim
 async function token():Promise<Token>{const r=await fetch('/api/csrf');if(!r.ok)throw Error();return r.json();}
 async function request(url:string, init:RequestInit={}){const r=await fetch(url,init);if(!r.ok)throw Error(String(r.status));return r;}
 
-export function Reservation(){
+export function Reservation({selectedServiceId=null}:{selectedServiceId?:{id:number;revision:number}|null}){
  const [services,setServices]=useState<Service[]>([]),[bookings,setBookings]=useState<Booking[]>([]);
  const [user,setUser]=useState(''),[roles,setRoles]=useState<string[]>([]),[email,setEmail]=useState('client@example.test'),[password,setPassword]=useState('');
  const [localStart,setLocalStart]=useState(''),[serviceId,setServiceId]=useState('');
@@ -24,9 +24,10 @@ export function Reservation(){
  async function refreshServices(){const items:Service[]=await (await request('/api/services')).json();setServices(items);setServiceId(current=>items.some(s=>String(s.id)===current)?current:(items.length?String(items[0].id):''));}
  async function loadBookings(){setBookings(await (await request('/api/bookings/me')).json());}
  useEffect(()=>{
-  fetch('/api/services').then(r=>{if(!r.ok)throw Error();return r.json();}).then((items:Service[])=>{setServices(items);if(items.length)setServiceId(String(items[0].id));}).catch(()=>setMessage('Services indisponibles. Vérifiez que l’API et PostgreSQL sont démarrés.'));
+  fetch('/api/services').then(r=>{if(!r.ok)throw Error();return r.json();}).then((items:Service[])=>{setServices(items);if(items.length)setServiceId(current=>items.some(s=>String(s.id)===current)?current:String(items[0].id));}).catch(()=>setMessage('Services indisponibles. Vérifiez que l’API et PostgreSQL sont démarrés.'));
   fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(data=>{if(data){setUser(data.email);setRoles(data.roles);if(data.roles.includes('ROLE_CLIENT'))return loadBookings();}}).catch(()=>setMessage('Impossible de charger vos réservations.'));
  },[]);
+ useEffect(()=>{if(selectedServiceId!==null){setServiceId(String(selectedServiceId.id));setLocalStart('');setSearched(false);setSlots([]);}},[selectedServiceId]);
  useEffect(()=>{if(serviceId)fetch(`/api/services/${serviceId}/availability`).then(r=>r.ok?r.json():[]).then(setWindows).catch(()=>setWindows([]));},[serviceId]);
  async function searchSlots(e:FormEvent){e.preventDefault();setSearching(true);setSearched(false);setSlots([]);setMessage('');try{const result:FreeSlot[]=await (await request(`/api/services/${serviceId}/slots?date=${encodeURIComponent(searchDate)}&step=${searchStep}`)).json();setSlots(result);setSearched(true);}catch(err){setMessage(err instanceof Error&&err.message==='400'?'Choisissez une date entre aujourd’hui et 90 jours.':'Recherche indisponible.');}finally{setSearching(false);}}
  function chooseSlot(value:string){const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Casablanca',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));setLocalStart(parts.replace(' ','T'));}

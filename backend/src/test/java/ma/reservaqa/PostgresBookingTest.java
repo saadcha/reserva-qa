@@ -44,6 +44,21 @@ class PostgresBookingTest {
   db.update("insert into provider_availability(provider_id,iso_day,starts,ends) select ?,d,'00:00'::time,'23:59'::time from generate_series(1,7) d",providerId);
   start=java.time.LocalDate.now(TimeRules.ZONE).plusDays(100).atTime(10,0).atZone(TimeRules.ZONE).toInstant();
  }
+ @Test void cataloguePublicFiltreEtMasqueServicesArchives() throws Exception {
+  db.update("update provider_profile set display_name='Cabinet Unique', city='Rabat', description='Présentation publique' where provider_id=?",providerId);
+  db.update("update service_catalog set name='Soin Unique',category='Bien-être',description='Description publique' where id=?",serviceId);
+  mvc.perform(get("/api/catalog/services").param("q","Soin Unique").param("city","rabat").param("category","Bien-être"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(serviceId)).andExpect(jsonPath("$.items[0].email").doesNotExist());
+  mvc.perform(get("/api/catalog/services/"+serviceId)).andExpect(status().isOk()).andExpect(jsonPath("$.providerName").value("Cabinet Unique")).andExpect(jsonPath("$.email").doesNotExist());
+  mvc.perform(get("/api/catalog/providers/"+providerId)).andExpect(status().isOk()).andExpect(jsonPath("$.services[0].id").value(serviceId)).andExpect(jsonPath("$.email").doesNotExist());
+  mvc.perform(get("/api/catalog/services").param("limit","51")).andExpect(status().isBadRequest());
+  db.update("update service_catalog set active=false where id=?",serviceId);
+  mvc.perform(get("/api/catalog/services/"+serviceId)).andExpect(status().isNotFound());
+  mvc.perform(get("/api/catalog/providers/"+providerId)).andExpect(status().isNotFound());
+  db.update("update service_catalog set active=true where id=?",serviceId);
+  db.update("update app_user set enabled=false where id=?",providerId);
+  mvc.perform(get("/api/catalog/services/"+serviceId)).andExpect(status().isNotFound());
+ }
  @Test void deuxClientsEnConcurrenceUneSeuleReservation() throws Exception {
   var pool=Executors.newFixedThreadPool(2);var gate=new CountDownLatch(1);
   try{

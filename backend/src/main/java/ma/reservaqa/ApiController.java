@@ -14,8 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview;
- ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview; private final PublicCatalogService publicCatalog;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview,PublicCatalogService publicCatalog){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;this.publicCatalog=publicCatalog;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) void register(@RequestBody AccountService.Registration r){accounts.register(r);}
@@ -33,6 +33,9 @@ class ApiController {
  @PostMapping("/notifications/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void markRead(Principal p,@PathVariable long id){overview.markRead(p.getName(),id);}
  @PostMapping("/notifications/read-all") Map<String,Integer> readAll(Principal p){return Map.of("updated",overview.markAllRead(p.getName()));}
  @GetMapping("/dashboard") OverviewService.Dashboard dashboard(Principal p){service.expire();return overview.dashboard(p.getName());}
+ @GetMapping("/catalog/services") PublicCatalogService.Page publicServices(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="") String city,@RequestParam(defaultValue="") String category,@RequestParam(defaultValue="12") int limit,@RequestParam(defaultValue="0") int offset){return publicCatalog.search(q,city,category,limit,offset);}
+ @GetMapping("/catalog/services/{id}") PublicCatalogService.PublicService publicService(@PathVariable long id){return publicCatalog.service(id);}
+ @GetMapping("/catalog/providers/{id}") PublicCatalogService.Provider publicProvider(@PathVariable long id){return publicCatalog.provider(id);}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
  @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date,@RequestParam(defaultValue="15") int step){return availability.freeSlots(id,date,step);}
  @GetMapping("/services/{id}/availability") List<AvailabilityService.Window> serviceWindows(@PathVariable long id){return availability.windows(availability.providerForService(id));}
