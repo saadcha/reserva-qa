@@ -2,7 +2,7 @@
 
 Projet fictif de plateforme de réservation. Stack retenue : React / TypeScript, API Java 21 / Spring Boot et PostgreSQL. **Sans Docker.** Le projet est en construction ; ce n’est pas une application de production.
 
-## Première tranche livrée
+## Fonctionnalités implémentées
 
 - Connexion de démonstration par session et protection CSRF ; un service fictif.
 - Création d’une réservation en attente, expiration après 15 minutes, paiement **simulé**, confirmation automatique et liste des réservations du client.
@@ -10,7 +10,10 @@ Projet fictif de plateforme de réservation. Stack retenue : React / TypeScript,
 - Prévention des chevauchements par contrainte d’exclusion PostgreSQL (`btree_gist`, intervalles `[début, fin)`), contrôlée aussi lors de demandes simultanées.
 - Expiration vérifiée par tâche planifiée, avant réservation et paiement, et lors de la consultation ; les écritures paiement / expiration reposent sur le verrouillage des lignes et l’horloge PostgreSQL.
 
-**Pas encore disponibles :** inscription et réinitialisation du mot de passe, services multiples gérés par le prestataire, horaires et congés, recherche de disponibilités, annulation, report, notifications, tableau de bord, vraie gestion des paiements, clés d’idempotence, audit complet et campagne manuelle. Les pages affichent un avertissement : un créneau accepté n’est pas encore vérifié contre des horaires ou congés. Les règles validées mais non développées sont dans [les décisions métier](docs/03-regles-a-valider.md).
+- Horaires hebdomadaires et congés gérés par le prestataire et contrôlés à la réservation ; congé conflictuel refusé.
+- Annulation et report transactionnel : délai de 24 h, contrôle du nouveau créneau et conservation de l’ancien si le report échoue.
+
+**Pas encore disponibles :** inscription et réinitialisation du mot de passe, gestion de plusieurs services, recherche complète de créneaux libres, notifications, tableau de bord, paiement réel, clés d’idempotence, audit complet et campagne manuelle. Voir [les décisions métier](docs/03-regles-a-valider.md).
 
 ## Lancer sans Docker
 
@@ -35,7 +38,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir l’adresse affichée par Vite. Le proxy `/api` cible par défaut le port 8091 ; `API_PROXY_TARGET` peut le changer **côté serveur Vite**. L’API crée automatiquement les tables via Flyway sur une base vide. Pour la démo uniquement : `client@example.test` / `DemoClient123!`. Ces identifiants publics et le profil `demo` ne doivent jamais servir à une application réelle ou à une base contenant des données personnelles.
+Ouvrir l’adresse affichée par Vite. Le proxy `/api` cible par défaut le port 8091 ; `API_PROXY_TARGET` peut le changer **côté serveur Vite**. L’API crée automatiquement les tables via Flyway sur une base vide. Pour la démo uniquement : `client@example.test` / `DemoClient123!`. Compte prestataire : `prestataire@example.test` / `DemoPrestataire123!`. Ces identifiants publics et le profil `demo` ne doivent jamais servir à une application réelle ou à une base contenant des données personnelles.
 
 ## Tests
 
@@ -47,9 +50,9 @@ export RESERVA_TEST_DB_PASSWORD='votre_mot_de_passe_de_test'
 mvn test
 ```
 
-Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et le nom de la base est **exactement** `reserva_test`. Ils créent des données fictives dans cette base : ne jamais l’utiliser pour autre chose. Sans cette variable, ils sont **ignorés**, et seul le test du socle peut réussir. La CI vérifie explicitement qu’ils ne sont pas ignorés.
+Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et le nom de la base est **exactement** `reserva_test`. Ils créent des données fictives dans cette base : ne jamais l’utiliser pour autre chose. Sans cette variable, ils sont **ignorés**, et seuls les tests sans PostgreSQL peuvent réussir. La CI vérifie explicitement qu’ils ne sont pas ignorés.
 
-`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Le test manuel QA reste à réaliser.
+`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Une vérification ciblée en navigateur a couvert réservation, report, annulation et ajout/suppression de congé ; elle ne constitue pas une campagne QA manuelle exhaustive. Localement : 15 tests backend réussis, dont 13 PostgreSQL, et compilation frontend réussie.
 
 ## Documentation
 

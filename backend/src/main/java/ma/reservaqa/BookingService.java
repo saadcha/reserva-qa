@@ -10,8 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class BookingService {
- private final JdbcTemplate db;
- BookingService(JdbcTemplate db){this.db=db;}
+ private final JdbcTemplate db; private final AvailabilityService availability;
+ BookingService(JdbcTemplate db,AvailabilityService availability){this.db=db;this.availability=availability;}
  record ServiceDto(long id,long providerId,String name,int durationMinutes,String priceMad){}
  record BookingDto(long id,long serviceId,Instant start,Instant end,Instant expiresAt,String status){}
  List<ServiceDto> services(){return db.query("select id,provider_id,name,duration_minutes,price_mad from service_catalog order by id",(r,n)->new ServiceDto(r.getLong(1),r.getLong(2),r.getString(3),r.getInt(4),r.getBigDecimal(5).toPlainString()));}
@@ -20,8 +20,10 @@ class BookingService {
  @Transactional public void expire(){db.update("update booking set status='EXPIRED' where status='PENDING' and expires_at <= clock_timestamp()");}
  @Transactional BookingDto create(String email,long serviceId,Instant start){
   if(start==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date requise.");
-  // L'horloge de PostgreSQL fait autorité ; aucune règle de disponibilité n'est encore implémentée.
-  db.update("update booking set status='EXPIRED' where status='PENDING' and expires_at <= clock_timestamp()");
+  long provider=availability.providerForService(serviceId);
+  availability.lockProvider(provider);availability.expireFor(provider);
+  int duration=db.queryForObject("select duration_minutes from service_catalog where id=?",Integer.class,serviceId);
+  availability.requireAvailable(provider,start,start.plus(Duration.ofMinutes(duration)));
   var created=db.query("""
    insert into booking(client_id,provider_id,service_id,starts_at,ends_at,expires_at,status)
    select u.id,s.provider_id,s.id,?,? + (s.duration_minutes * interval '1 minute'),clock_timestamp()+interval '15 minutes','PENDING'
@@ -41,4 +43,24 @@ class BookingService {
   db.update("update booking set status='EXPIRED' where id=? and status='PENDING' and expires_at <= clock_timestamp()",id);
   return false;
  }
+ private long ownerProvider(String email,long id){return db.query("select b.provider_id from booking b join app_user u on u.id=b.client_id where b.id=? and u.email=?",(r,n)->r.getLong(1),id,email).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Réservation introuvable."));}
+ private BookingDto lockedBooking(String email,long id){return db.query("select b.* from booking b join app_user u on u.id=b.client_id where b.id=? and u.email=? for update of b",this::booking,id,email).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));}
+ private Instant dbNow(){return db.queryForObject("select clock_timestamp()",OffsetDateTime.class).toInstant();}
+ private void canChange(BookingDto b,Instant now){
+  if(!b.status().equals("PENDING")&&!b.status().equals("CONFIRMED"))throw new ResponseStatusException(HttpStatus.CONFLICT,"Réservation non modifiable.");
+  if(!TimeRules.atLeast24Hours(now,b.start()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Délai de 24 heures dépassé.");
+ }
+ @Transactional void cancel(String email,long id){
+  long provider=ownerProvider(email,id);availability.lockProvider(provider);availability.expireFor(provider);
+  var b=lockedBooking(email,id);canChange(b,dbNow());db.update("update booking set status='CANCELLED' where id=?",id);
+ }
+ @Transactional BookingDto reschedule(String email,long id,Instant newStart){
+  if(newStart==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Horaire requis.");
+  long provider=ownerProvider(email,id);availability.lockProvider(provider);availability.expireFor(provider);
+  var old=lockedBooking(email,id);var now=dbNow();canChange(old,now);
+  if(!TimeRules.atLeast24Hours(now,newStart))throw new ResponseStatusException(HttpStatus.CONFLICT,"Le nouveau rendez-vous doit être à 24 heures au moins.");
+  var newEnd=newStart.plus(Duration.between(old.start(),old.end()));availability.requireAvailable(provider,newStart,newEnd);
+  return db.queryForObject("update booking set starts_at=?,ends_at=? where id=? returning *",this::booking,TimeRules.utc(newStart),TimeRules.utc(newEnd),id);
+ }
+
 }

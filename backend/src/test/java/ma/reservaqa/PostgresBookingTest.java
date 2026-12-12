@@ -31,16 +31,18 @@ class PostgresBookingTest {
   r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));
   r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
- String a,b; long serviceId; Instant start;
+ @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
+ String a,b,providerEmail; long serviceId,providerId; Instant start;
  @BeforeEach void setup(){
   assertEquals("reserva_test",db.queryForObject("select current_database()",String.class));
   String suffix=UUID.randomUUID().toString();a="a-"+suffix+"@example.test";b="b-"+suffix+"@example.test";
   String hash=encoder.encode("DemoClient123!");
   db.update("insert into app_user(email,password_hash,role) values (?,?,'CLIENT'),(?,?,'CLIENT'),(?,?,'PROVIDER')",a,hash,b,hash,"p-"+suffix+"@example.test",hash);
-  long provider=db.queryForObject("select id from app_user where email=?",Long.class,"p-"+suffix+"@example.test");
-  serviceId=db.queryForObject("insert into service_catalog(provider_id,name,duration_minutes,price_mad) values (?,'Test',60,150) returning id",Long.class,provider);
-  start=Instant.now().plus(100,ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+  providerEmail="p-"+suffix+"@example.test";
+  providerId=db.queryForObject("select id from app_user where email=?",Long.class,providerEmail);
+  serviceId=db.queryForObject("insert into service_catalog(provider_id,name,duration_minutes,price_mad) values (?,'Test',60,150) returning id",Long.class,providerId);
+  db.update("insert into provider_availability(provider_id,iso_day,starts,ends) select ?,d,'00:00'::time,'23:59'::time from generate_series(1,7) d",providerId);
+  start=java.time.LocalDate.now(TimeRules.ZONE).plusDays(100).atTime(10,0).atZone(TimeRules.ZONE).toInstant();
  }
  @Test void deuxClientsEnConcurrenceUneSeuleReservation() throws Exception {
   var pool=Executors.newFixedThreadPool(2);var gate=new CountDownLatch(1);
@@ -95,6 +97,60 @@ class PostgresBookingTest {
   String json="{\"serviceId\":"+serviceId+",\"localStart\":\""+local+"\"}";
   mvc.perform(post("/api/bookings").with(user(a).roles("CLIENT")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json))
    .andExpect(status().isCreated()).andExpect(jsonPath("$.start").value(expected.toString()));
+ }
+
+ @Test void annulationRespecteDelaiEtLibereCreneau(){
+  var booking=service.create(a,serviceId,start);service.pay(a,booking.id());service.cancel(a,booking.id());
+  assertEquals("CANCELLED",db.queryForObject("select status from booking where id=?",String.class,booking.id()));
+  assertEquals("PENDING",service.create(b,serviceId,start).status());
+  Instant bientot=Instant.now().plus(23,ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+  var near=service.create(a,serviceId,bientot);
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.cancel(a,near.id()));
+  assertEquals("PENDING",db.queryForObject("select status from booking where id=?",String.class,near.id()));
+ }
+ @Test void reportRefuseConserveAncienCreneauPuisReportReussi(){
+  var old=service.create(a,serviceId,start);service.pay(a,old.id());
+  var occupied=start.plus(2,ChronoUnit.HOURS);service.create(b,serviceId,occupied);
+  assertThrows(DataIntegrityViolationException.class,()->service.reschedule(a,old.id(),occupied));
+  assertEquals(start,service.mine(a).stream().filter(x->x.id()==old.id()).findFirst().orElseThrow().start());
+  var moved=service.reschedule(a,old.id(),start.plus(4,ChronoUnit.HOURS));
+  assertEquals(start.plus(4,ChronoUnit.HOURS),moved.start());assertEquals("CONFIRMED",moved.status());
+  assertEquals("PENDING",service.create(b,serviceId,start).status());
+ }
+ @Test void horairesEtCongesProtegentReservationsActives(){
+  var old=service.create(a,serviceId,start);service.pay(a,old.id());
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->availability.addLeave(providerEmail,start.minus(1,ChronoUnit.MINUTES),start.plus(10,ChronoUnit.MINUTES)));
+  int day=start.atZone(TimeRules.ZONE).getDayOfWeek().getValue();
+  long window=availability.windows(providerId).stream().filter(w->w.day()==day).findFirst().orElseThrow().id();
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->availability.removeWindow(providerEmail,window));
+  var free=start.plus(4,ChronoUnit.HOURS);availability.addLeave(providerEmail,free,free.plus(1,ChronoUnit.HOURS));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.create(b,serviceId,free));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.create(b,serviceId,start.atZone(TimeRules.ZONE).toLocalDate().atTime(23,30).atZone(TimeRules.ZONE).toInstant()));
+ }
+ @Test void absenceEtReservationConcurrentesNePeuventCoexister() throws Exception {
+  var pool=Executors.newFixedThreadPool(2);var gate=new CountDownLatch(1);
+  try {
+   var reserve=pool.submit(()->{gate.await();try{service.create(a,serviceId,start);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   var leave=pool.submit(()->{gate.await();try{availability.addLeave(providerEmail,start,start.plus(1,ChronoUnit.HOURS));return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   gate.countDown();assertNotEquals(reserve.get(20,TimeUnit.SECONDS),leave.get(20,TimeUnit.SECONDS));
+  }finally{pool.shutdownNow();}
+ }
+ @Test void droitsApiProviderEtAnnulationAutrui() throws Exception {
+  mvc.perform(get("/api/provider/availability").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+  mvc.perform(post("/api/provider/leaves").with(user(a).roles("CLIENT")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"start\":\"2031-07-15T10:00:00\",\"end\":\"2031-07-15T11:00:00\"}")).andExpect(status().isForbidden());
+  var booking=service.create(a,serviceId,start);
+  mvc.perform(post("/api/bookings/"+booking.id()+"/cancel").with(user(b).roles("CLIENT")).with(csrf())).andExpect(status().isNotFound());
+ }
+
+ @Test void apiPrestataireEtReportClient() throws Exception {
+  mvc.perform(get("/api/provider/availability").with(user(providerEmail).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(7));
+  mvc.perform(post("/api/provider/availability").with(user(providerEmail).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"day\":1,\"start\":\"08:00\",\"end\":\"09:00\"}")).andExpect(status().isCreated());
+  var booking=service.create(a,serviceId,start);
+  var target=start.plus(3,ChronoUnit.HOURS);
+  mvc.perform(patch("/api/bookings/"+booking.id()+"/reschedule").with(user(a).roles("CLIENT")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"start\":\""+target+"\"}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.start").value(target.toString()));
+  mvc.perform(post("/api/bookings/"+booking.id()+"/cancel").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isNoContent());
+  assertEquals("CANCELLED",db.queryForObject("select status from booking where id=?",String.class,booking.id()));
  }
 
 }
