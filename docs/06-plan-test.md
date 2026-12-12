@@ -7,7 +7,7 @@ Vérifier les parcours critiques d’une plateforme fictive : comptes, droits, s
 - API Spring Boot / Java 21, PostgreSQL dédié, migrations Flyway ; frontend React/TypeScript.
 - Base automatisée `reserva_test` distincte de `reserva_dev` ; données fictives `.test` uniquement.
 - Profil `demo` réservé à une démonstration isolée. La récupération utilise une boîte fictive en mémoire consultable par un admin de démo : pas de courrier réel, pas une solution de production.
-- Navigateur de référence pour la vérification ponctuelle : Chromium headless. Une suite Playwright API/E2E est versionnée. Tests multi-navigateurs et appareils réels non réalisés.
+- Navigateur de référence pour la vérification ponctuelle : Chromium headless. Une suite Playwright API/E2E est versionnée. Des contrôles ciblés Chromium, Firefox et WebKit ont réussi en CI ; les tests sur appareils réels restent à faire.
 
 ## Risques et priorités
 | Priorité | Risque | Contrôles |
