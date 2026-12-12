@@ -6,7 +6,7 @@ import { PublicCatalog } from './PublicCatalog';
 
 function App(){
  const path=window.location.pathname.replace(/\/$/,'')||'/';
- const isHome=path==='/',isCatalog=path==='/catalogue',isAccount=path==='/espace';
+ const isHome=path==='/',isCatalog=path==='/catalogue',isAccount=['/espace','/espace/client','/espace/prestataire','/espace/administration'].includes(path);
  const [selectedService,setSelectedService]=useState<{id:number;revision:number}|null>(()=>{const value=new URLSearchParams(window.location.search).get('service');const id=Number(value);return isAccount&&value&&/^[1-9]\d*$/.test(value)&&Number.isSafeInteger(id)?{id,revision:1}:null;});
  const [status,setStatus]=useState<'loading'|'ok'|'error'>('loading');
  useEffect(()=>{const c=new AbortController();fetch('/api/health',{signal:c.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>setStatus(data.status==='ok'?'ok':'error')).catch(e=>{if(e.name!=='AbortError')setStatus('error');});return ()=>c.abort();},[]);

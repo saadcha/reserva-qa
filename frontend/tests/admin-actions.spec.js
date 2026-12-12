@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+test('administration archive puis réactive un service fictif',async({page})=>{
+ test.setTimeout(120_000);const stamp=Date.now(),email=`moderation-${stamp}@example.test`,name=`Service moderation ${stamp}`;
+ await page.goto('/');await page.getByRole('button',{name:'Créer un compte'}).click();await page.locator('#extra-email').fill(email);await page.locator('#extra-role').selectOption('PROVIDER');await page.locator('#extra-password').fill('FictifProvider123!');await page.getByRole('button',{name:'Créer mon compte'}).click();await expect(page.getByText('Compte créé.',{exact:false})).toBeVisible();
+ await page.locator('#login-email').fill(email);await page.locator('#login-password').fill('FictifProvider123!');await page.getByRole('button',{name:'Se connecter'}).click();await page.locator('#catalog-name').fill(name);await page.getByRole('button',{name:'Créer le service'}).click();await expect(page.locator('.provider-services article').filter({hasText:name})).toBeVisible();
+ await page.getByRole('button',{name:'Déconnexion'}).click();await page.locator('#login-email').fill('admin@example.test');await page.locator('#login-password').fill('DemoAdmin123!');await page.getByRole('button',{name:'Se connecter'}).click();
+ const panel=page.locator('.admin-monitor');await panel.getByRole('button',{name:'Services',exact:true}).click();await panel.getByLabel('Rechercher services').fill(name);await panel.getByRole('button',{name:'Rechercher dans services'}).click();
+ const row=panel.locator('article').filter({hasText:name});await expect(row).toBeVisible();page.once('dialog',d=>d.accept());await row.getByRole('button',{name:'Archiver'}).click();await expect(row.getByText('Service archivé')).toBeVisible();page.once('dialog',d=>d.accept());await row.getByRole('button',{name:'Réactiver'}).click();await expect(row.getByText('Service actif')).toBeVisible();
+});

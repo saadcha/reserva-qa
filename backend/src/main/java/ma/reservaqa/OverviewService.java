@@ -26,6 +26,15 @@ class OverviewService {
    where u.email=? order by m.id desc limit 100
    """,(r,n)->new SimulatedEmail(r.getLong("id"),r.getLong("booking_id"),r.getString("kind"),r.getObject("created_at",OffsetDateTime.class).toInstant(),r.getString("subject"),r.getString("body"),r.getObject("read_at")!=null,r.getBoolean("reconstructed")),email);
  }
+ record EmailPage(List<SimulatedEmail> items,boolean hasMore){}
+ @Transactional(readOnly=true) EmailPage simulatedEmailPage(String email,int limit,Long beforeId){
+  if(limit<1||limit>50||(beforeId!=null&&beforeId<1))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pagination invalide.");
+  var rows=db.query("""
+   select m.* from simulated_email m join app_user u on u.id=m.recipient_id
+   where u.email=? and (?::bigint is null or m.id<?) order by m.id desc limit ?
+   """,(r,n)->new SimulatedEmail(r.getLong("id"),r.getLong("booking_id"),r.getString("kind"),r.getObject("created_at",OffsetDateTime.class).toInstant(),r.getString("subject"),r.getString("body"),r.getObject("read_at")!=null,r.getBoolean("reconstructed")),email,beforeId,beforeId,limit+1);
+  return new EmailPage(rows.stream().limit(limit).toList(),rows.size()>limit);
+ }
  @Transactional void markEmailRead(String email,long id){
   int count=db.update("update simulated_email set read_at=coalesce(read_at,clock_timestamp()) where id=? and recipient_id=(select id from app_user where email=?)",id,email);
   if(count==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);

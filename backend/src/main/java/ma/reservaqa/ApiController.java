@@ -14,8 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview; private final PublicCatalogService publicCatalog; private final AdminMonitoringService monitoring;
- ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview,PublicCatalogService publicCatalog,AdminMonitoringService monitoring){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;this.publicCatalog=publicCatalog;this.monitoring=monitoring;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview; private final PublicCatalogService publicCatalog; private final AdminMonitoringService monitoring; private final AdminActionService adminActions;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview,PublicCatalogService publicCatalog,AdminMonitoringService monitoring,AdminActionService adminActions){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;this.publicCatalog=publicCatalog;this.monitoring=monitoring;this.adminActions=adminActions;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) void register(@RequestBody AccountService.Registration r){accounts.register(r);}
@@ -30,9 +30,13 @@ class ApiController {
  @GetMapping("/admin/providers/page") AdminMonitoringService.Page<AdminMonitoringService.Provider> adminProviders(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return monitoring.providers(q,status,limit,afterId);}
  @GetMapping("/admin/services/page") AdminMonitoringService.Page<AdminMonitoringService.Offering> adminServices(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){return monitoring.offerings(q,status,limit,afterId);}
  @GetMapping("/admin/bookings/page") AdminMonitoringService.Page<AdminMonitoringService.Booking> adminBookings(@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="ALL") String status,@RequestParam(defaultValue="20") int limit,@RequestParam(defaultValue="0") long afterId){service.expire();return monitoring.bookings(q,status,limit,afterId);}
+ @PostMapping("/admin/services/{id}/archive") @ResponseStatus(HttpStatus.NO_CONTENT) void adminArchive(Principal p,@PathVariable long id){adminActions.archive(p.getName(),id);}
+ @PostMapping("/admin/services/{id}/reactivate") @ResponseStatus(HttpStatus.NO_CONTENT) void adminReactivate(Principal p,@PathVariable long id){adminActions.reactivate(p.getName(),id);}
+ @PostMapping("/admin/bookings/{id}/cancel") @ResponseStatus(HttpStatus.NO_CONTENT) void adminCancel(Principal p,@PathVariable long id){adminActions.cancel(p.getName(),id);}
  record EnabledRequest(Boolean enabled){}
  @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
+ @GetMapping("/simulated-emails/page") OverviewService.EmailPage simulatedEmailPage(Principal p,@RequestParam(defaultValue="20") int limit,@RequestParam(required=false) Long beforeId){service.expire();return overview.simulatedEmailPage(p.getName(),limit,beforeId);}
  @GetMapping("/simulated-emails") List<OverviewService.SimulatedEmail> simulatedEmails(Principal p){service.expire();return overview.simulatedEmails(p.getName());}
  @PostMapping("/simulated-emails/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void readEmail(Principal p,@PathVariable long id){overview.markEmailRead(p.getName(),id);}
  @GetMapping("/notifications") List<OverviewService.Notice> notifications(Principal p){service.expire();return overview.notices(p.getName());}

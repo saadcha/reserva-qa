@@ -61,6 +61,36 @@ class PostgresBookingTest {
   mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
  }
+ @Test void administrationActionsRespectentReglesEtJournal() throws Exception {
+  String admin="moderateur-"+UUID.randomUUID()+"@example.test";db.update("insert into app_user(email,password_hash,role) values (?,?,'ADMIN')",admin,encoder.encode("DemoAdmin123!"));
+  var auth=user(admin).roles("ADMIN");var active=service.create(a,serviceId,start);
+  mvc.perform(post("/api/admin/services/"+serviceId+"/archive").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isForbidden());
+  mvc.perform(post("/api/admin/services/"+serviceId+"/archive").with(auth)).andExpect(status().isForbidden());
+  mvc.perform(post("/api/admin/services/"+serviceId+"/archive").with(auth).with(csrf())).andExpect(status().isConflict());
+  assertEquals(0,db.queryForObject("select count(*) from admin_action_log where target_id=?",Integer.class,serviceId));
+  mvc.perform(post("/api/admin/bookings/"+active.id()+"/cancel").with(auth).with(csrf())).andExpect(status().isNoContent());
+  assertEquals("CANCELLED",db.queryForObject("select status from booking where id=?",String.class,active.id()));
+  assertTrue(overview.simulatedEmails(a).stream().anyMatch(e->e.bookingId()==active.id()&&e.kind().equals("CANCELLED")));
+  mvc.perform(post("/api/admin/services/"+serviceId+"/archive").with(auth).with(csrf())).andExpect(status().isNoContent());
+  mvc.perform(post("/api/admin/services/"+serviceId+"/reactivate").with(auth).with(csrf())).andExpect(status().isNoContent());
+  assertEquals(3,db.queryForObject("select count(*) from admin_action_log where actor_id=(select id from app_user where email=?)",Integer.class,admin));
+  var late=service.create(a,serviceId,start.plus(4,ChronoUnit.HOURS));
+  db.update("update booking set starts_at=clock_timestamp()+interval '23 hours',ends_at=clock_timestamp()+interval '24 hours' where id=?",late.id());
+  mvc.perform(post("/api/admin/bookings/"+late.id()+"/cancel").with(auth).with(csrf())).andExpect(status().isConflict());
+  assertEquals("PENDING",db.queryForObject("select status from booking where id=?",String.class,late.id()));
+  assertEquals(3,db.queryForObject("select count(*) from admin_action_log where actor_id=(select id from app_user where email=?)",Integer.class,admin));
+ }
+ @Test void paginationBoiteEmailIsoleeEtSansPerte() throws Exception {
+  var booking=service.create(a,serviceId,start);
+  db.update("insert into notification(recipient_id,booking_id,kind) select (select id from app_user where email=?),?, 'CREATED' from generate_series(1,45)",a,booking.id());
+  var ids=new java.util.HashSet<Long>();Long cursor=null;boolean more;
+  do{var page=overview.simulatedEmailPage(a,20,cursor);for(var mail:page.items())assertTrue(ids.add(mail.id()));more=page.hasMore();if(more)cursor=page.items().get(page.items().size()-1).id();}while(more);
+  assertEquals(46,ids.size());
+  mvc.perform(get("/api/simulated-emails/page").with(user(b).roles("CLIENT"))).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+  mvc.perform(get("/api/simulated-emails/page").with(user(a).roles("CLIENT")).param("limit","51")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/simulated-emails/page").with(user(a).roles("CLIENT")).param("beforeId","-1")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/simulated-emails/page")).andExpect(status().isUnauthorized());
+ }
  @Test void emailSimuleAnnuleSiTransactionAnnulee(){
   var id=new java.util.concurrent.atomic.AtomicLong();
   new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx->{
