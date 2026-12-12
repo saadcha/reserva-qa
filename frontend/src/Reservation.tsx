@@ -69,11 +69,19 @@ function ProviderProfile(){
  async function save(e:FormEvent){e.preventDefault();setSaving(true);setMessage('');try{await postJson('/api/provider/profile',{displayName:name,city,description},'PUT');window.dispatchEvent(new Event('catalog-updated'));setMessage('Fiche publique enregistrée.');}catch{setMessage('Enregistrement impossible : vérifiez les champs.');}finally{setSaving(false);}}
  return <section className="provider-services"><h3>Ma fiche publique</h3><p className="field-hint">Ces informations sont visibles dans le catalogue lorsque vous proposez au moins un service actif.</p>{loaded&&<form onSubmit={save}><label htmlFor="profile-name">Nom public</label><input id="profile-name" value={name} onChange={e=>setName(e.target.value)} maxLength={120} required/><label htmlFor="profile-city">Ville du prestataire</label><input id="profile-city" value={city} onChange={e=>setCity(e.target.value)} maxLength={80}/><label htmlFor="profile-description">Présentation publique</label><textarea id="profile-description" value={description} onChange={e=>setDescription(e.target.value)} maxLength={1000} rows={3}/><button className="outline-button" disabled={saving}>Enregistrer ma fiche</button></form>}{message&&<p role="status" className="booking-message">{message}</p>}</section>;
 }
+type BookingCursor={start:string;id:number};
 function ProviderBookings(){
- const [bookings,setBookings]=useState<Booking[]>([]),[message,setMessage]=useState('');
- async function refresh(){try{setBookings(await (await request('/api/provider/bookings')).json());setMessage('');}catch{setMessage('Chargement des rendez-vous impossible.');}}
- useEffect(()=>{refresh();},[]);
- return <section className="booking-list"><div className="booking-list-head"><h3>Mes rendez-vous</h3><button className="link-button" onClick={refresh}>Actualiser les rendez-vous ↻</button></div><p className="field-hint">Les 100 rendez-vous les plus récents, heure de Casablanca.</p>{bookings.length?bookings.map(b=><article key={b.id}><div><strong>#{b.id} · {date(b.start)}</strong><span>{label[b.status]||b.status}</span><small>{b.serviceName||'Service historique'}</small></div></article>):!message&&<p>Aucun rendez-vous.</p>}{message&&<p role="status">{message}</p>}</section>;
+ const [bookings,setBookings]=useState<Booking[]>([]),[message,setMessage]=useState(''),[loading,setLoading]=useState(true),[hasMore,setHasMore]=useState(false);
+ const [cursors,setCursors]=useState<(BookingCursor|null)[]>([null]),[revision,setRevision]=useState(0);
+ const cursor=cursors[cursors.length-1];
+ useEffect(()=>{const controller=new AbortController();setLoading(true);setMessage('');setBookings([]);setHasMore(false);
+  const params=new URLSearchParams({limit:'10'});if(cursor){params.set('beforeStart',cursor.start);params.set('beforeId',String(cursor.id));}
+  request(`/api/provider/bookings/page?${params}`,{signal:controller.signal}).then(r=>r.json()).then(data=>{setBookings(data.items);setHasMore(data.hasMore);}).catch(e=>{if(e.name!=='AbortError')setMessage('Chargement des rendez-vous impossible.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  return()=>controller.abort();
+ },[cursor,revision]);
+ function refresh(){setCursors([null]);setRevision(v=>v+1);}
+ function next(){const last=bookings[bookings.length-1];if(last&&hasMore)setCursors(previous=>[...previous,{start:last.start,id:last.id}]);}
+ return <section className="booking-list"><div className="booking-list-head"><h3>Mes rendez-vous</h3><button className="link-button" onClick={refresh}>Actualiser les rendez-vous ↻</button></div><p className="field-hint">Du plus récent au plus ancien, heure de Casablanca. Actualiser revient à la première page.</p>{loading?<p role="status">Chargement des rendez-vous…</p>:bookings.length?bookings.map(b=><article key={b.id}><div><strong>#{b.id} · {date(b.start)}</strong><span>{label[b.status]||b.status}</span><small>{b.serviceName||'Service historique'}</small></div></article>):!message&&<p>Aucun rendez-vous sur cette page.</p>}{message&&<p role="alert">{message}</p>}<nav className="catalog-pagination" aria-label="Pages des rendez-vous"><button type="button" disabled={loading||cursors.length===1} onClick={()=>setCursors(previous=>previous.slice(0,-1))}>← Rendez-vous précédents</button><span aria-live="polite">Page {cursors.length}</span><button type="button" disabled={loading||!hasMore} onClick={next}>Rendez-vous suivants →</button></nav></section>;
 }
 
 function ServicePanel(){

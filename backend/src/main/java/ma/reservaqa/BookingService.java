@@ -39,6 +39,15 @@ class BookingService {
  }
  @Transactional(readOnly=true) List<BookingDto> mine(String email){return db.query("select b.* from booking b join app_user u on u.id=b.client_id where u.email=? order by b.id desc",this::booking,email);}
  @Transactional(readOnly=true) List<BookingDto> forProvider(String email){long id=availability.providerForEmail(email);return db.query("select * from booking where provider_id=? order by starts_at desc,id desc limit 100",this::booking,id);}
+ record ProviderBookingPage(List<BookingDto> items, boolean hasMore){}
+ @Transactional(readOnly=true) ProviderBookingPage providerPage(String email,int limit,Instant beforeStart,Long beforeId){
+  if(limit<1||limit>50||(beforeStart==null)!=(beforeId==null)||(beforeId!=null&&beforeId<1)||(beforeStart!=null&&(beforeStart.isBefore(Instant.parse("0001-01-01T00:00:00Z"))||beforeStart.isAfter(Instant.parse("9999-12-31T23:59:59Z")))))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pagination invalide.");
+  long provider=availability.providerForEmail(email);
+  List<BookingDto> rows;
+  if(beforeStart==null)rows=db.query("select * from booking where provider_id=? order by starts_at desc,id desc limit ?",this::booking,provider,limit+1);
+  else rows=db.query("select * from booking where provider_id=? and (starts_at,id) < (?,?) order by starts_at desc,id desc limit ?",this::booking,provider,OffsetDateTime.ofInstant(beforeStart,ZoneOffset.UTC),beforeId,limit+1);
+  return new ProviderBookingPage(rows.stream().limit(limit).toList(),rows.size()>limit);
+ }
  @Transactional boolean pay(String email,long id){
   var locked=db.query("select b.id from booking b join app_user u on u.id=b.client_id where b.id=? and u.email=? for update of b",(r,n)->r.getLong(1),id,email);
   if(locked.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Réservation introuvable.");

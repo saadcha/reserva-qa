@@ -61,6 +61,28 @@ class PostgresBookingTest {
   mvc.perform(get("/api/provider/bookings").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(put("/api/provider/services/"+serviceId).with(user(other).roles("PROVIDER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(item)).andExpect(status().isNotFound());
  }
+ @Test void paginationPrestataireParCurseurSansLimiteDeCentEtSansFuite() throws Exception {
+  db.update("""
+   insert into booking(client_id,provider_id,service_id,starts_at,ends_at,expires_at,status)
+   select (select id from app_user where email=?),?,?, '2031-01-01T10:00:00Z'::timestamptz, '2031-01-01T11:00:00Z'::timestamptz, now(), 'CANCELLED'
+   from generate_series(1,105)
+   """,a,providerId,serviceId);
+  var seen=new java.util.HashSet<Long>(); Instant cursorStart=null; Long cursorId=null; boolean more;
+  do {var page=service.providerPage(providerEmail,10,cursorStart,cursorId);assertTrue(page.items().size()<=10);
+   for(var booking:page.items())assertTrue(seen.add(booking.id()),"Doublon entre pages");
+   more=page.hasMore(); if(more){var last=page.items().get(page.items().size()-1);cursorStart=last.start();cursorId=last.id();}
+  } while(more);
+  assertEquals(105,seen.size());
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("limit","10"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(10)).andExpect(jsonPath("$.hasMore").value(true)).andExpect(jsonPath("$.items[0].email").doesNotExist());
+  var first=service.providerPage(providerEmail,10,null,null);var last=first.items().get(first.items().size()-1);
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("limit","10").param("beforeStart",last.start().toString()).param("beforeId",Long.toString(last.id()))).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(10)).andExpect(jsonPath("$.items[0].id").value(service.providerPage(providerEmail,10,last.start(),last.id()).items().get(0).id()));
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("limit","51")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/provider/bookings/page").with(user(providerEmail).roles("PROVIDER")).param("beforeId","1")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/provider/bookings/page").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+  String other="page-"+UUID.randomUUID()+"@example.test";db.update("insert into app_user(email,password_hash,role) values (?,?,'PROVIDER')",other,encoder.encode("DemoPrestataire123!"));
+  mvc.perform(get("/api/provider/bookings/page").with(user(other).roles("PROVIDER"))).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.hasMore").value(false));
+ }
  @Test void cataloguePublicFiltreEtMasqueServicesArchives() throws Exception {
   db.update("update provider_profile set display_name='Cabinet Unique', city='Rabat', description='Présentation publique' where provider_id=?",providerId);
   db.update("update service_catalog set name='Soin Unique',category='Bien-être',description='Description publique' where id=?",serviceId);
