@@ -1,0 +1,18 @@
+# Preuves d’exécution — synthèse technique
+
+## Suite backend et build
+
+- Exécution locale sur PostgreSQL `reserva_test` après ajout des comptes et de l’administration : **28 tests, 0 échec, 0 erreur, 0 ignoré**. La suite inclut 22 tests `PostgresBookingTest`, 4 tests `AccountIntegrationTest`, et 2 tests sans PostgreSQL.
+- Sources reproductibles : `backend/src/test/java/ma/reservaqa/` ; rapports JUnit générés localement dans `backend/target/surefire-reports/` après `mvn test`. Les fichiers `target` sont générés, non versionnés.
+- Compilation React/TypeScript locale : `cd frontend && npm run build` réussie.
+- La CI `.github/workflows/ci.yml` exige que les tests PostgreSQL des deux classes soient exécutés sans tests ignorés. Résultat de chaque exécution consultable dans l’onglet Actions du dépôt.
+
+## Vérifications navigateur ciblées
+
+- Création, modification et archivage d’un service fictif dans l’espace prestataire : réussis dans Chromium headless.
+- Inscription client fictive, désactivation/réactivation par l’admin, récupération fictive du mot de passe et reconnexion : réussies dans Chromium headless. Compte de vérification supprimé après le parcours.
+- Ces scripts étaient ponctuels et ne sont pas une suite E2E versionnée ; ils ne sont pas une campagne manuelle ni une validation exhaustive.
+
+## Reproduction
+
+Suivre le README pour créer deux bases dédiées, définir les variables `RESERVA_TEST_DB_*`, puis lancer `mvn test` dans `backend` et `npm ci && npm run build` dans `frontend`. Si l’URL de la base de test n’est pas définie, les tests PostgreSQL sont ignorés : ne pas présenter ce résultat comme une exécution complète.

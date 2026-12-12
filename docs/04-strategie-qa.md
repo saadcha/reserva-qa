@@ -22,4 +22,4 @@ Distinguer les tests automatisés effectivement exécutés des cas prévus. Pour
 - QA-EXP-001 : expiration du paiement simulé et libération du créneau ; tester la course paiement/expiration.
 - QA-ERR-001 : échec technique pendant l’écriture sans réservation partiellement enregistrée.
 
-**Aucun de ces cas métier n’est encore exécuté.**
+Plusieurs risques sont couverts par des tests automatisés. Voir les preuves dans `09-preuves-automatisation.md` ; la campagne manuelle reste à exécuter.

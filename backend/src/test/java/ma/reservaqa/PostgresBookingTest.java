@@ -31,7 +31,7 @@ class PostgresBookingTest {
   r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));
   r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
+ @Autowired AccountService accounts; @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
  String a,b,providerEmail; long serviceId,providerId; Instant start;
  @BeforeEach void setup(){
   assertEquals("reserva_test",db.queryForObject("select current_database()",String.class));
@@ -213,6 +213,28 @@ class PostgresBookingTest {
    var arch=pool.submit(()->{gate.await();try{catalog.archive(providerEmail,serviceId);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
    gate.countDown();assertNotEquals(book.get(20,TimeUnit.SECONDS),arch.get(20,TimeUnit.SECONDS));
   }finally{pool.shutdownNow();}
+ }
+
+ @Test void desactivationRefuseeAvecReservationActiveEtCacheServices() throws Exception {
+  var booking=service.create(a,serviceId,start);
+  long client=db.queryForObject("select id from app_user where email=?",Long.class,a);
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.setEnabled("admin",client,false));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.setEnabled("admin",providerId,false));
+  service.cancel(a,booking.id());accounts.setEnabled("admin",providerId,false);
+  assertTrue(service.services().stream().noneMatch(x->x.id()==serviceId));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.create(b,serviceId,start));
+ }
+ @Test void reservationEtDesactivationDuClientSontSerialisees() throws Exception {
+  long client=db.queryForObject("select id from app_user where email=?",Long.class,a);
+  var pool=Executors.newFixedThreadPool(2);var gate=new CountDownLatch(1);
+  try{
+   var book=pool.submit(()->{gate.await();try{service.create(a,serviceId,start);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   var disable=pool.submit(()->{gate.await();try{accounts.setEnabled("admin",client,false);return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}});
+   gate.countDown();assertNotEquals(book.get(20,TimeUnit.SECONDS),disable.get(20,TimeUnit.SECONDS));
+  }finally{pool.shutdownNow();}
+ }
+ @Test void recuperationIndisponibleHorsDemo() throws Exception {
+  mvc.perform(post("/api/auth/reset-request").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"x@example.test\"}")).andExpect(status().isServiceUnavailable());
  }
 
 }

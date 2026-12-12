@@ -14,7 +14,7 @@ class BookingService {
  BookingService(JdbcTemplate db,AvailabilityService availability){this.db=db;this.availability=availability;}
  record ServiceDto(long id,long providerId,String name,int durationMinutes,String priceMad){}
  record BookingDto(long id,long serviceId,Instant start,Instant end,Instant expiresAt,String status){}
- List<ServiceDto> services(){return db.query("select id,provider_id,name,duration_minutes,price_mad from service_catalog where active order by id",(r,n)->new ServiceDto(r.getLong(1),r.getLong(2),r.getString(3),r.getInt(4),r.getBigDecimal(5).toPlainString()));}
+ List<ServiceDto> services(){return db.query("select id,provider_id,name,duration_minutes,price_mad from service_catalog s where active and exists(select 1 from app_user p where p.id=s.provider_id and p.enabled) order by id",(r,n)->new ServiceDto(r.getLong(1),r.getLong(2),r.getString(3),r.getInt(4),r.getBigDecimal(5).toPlainString()));}
  private BookingDto booking(java.sql.ResultSet r,int n)throws java.sql.SQLException{return new BookingDto(r.getLong("id"),r.getLong("service_id"),r.getObject("starts_at",OffsetDateTime.class).toInstant(),r.getObject("ends_at",OffsetDateTime.class).toInstant(),r.getObject("expires_at",OffsetDateTime.class).toInstant(),r.getString("status"));}
  @Scheduled(fixedDelayString="${reserva.expiration.interval-ms:30000}")
  @Transactional public void expire(){db.update("update booking set status='EXPIRED' where status='PENDING' and expires_at <= clock_timestamp()");}
@@ -22,6 +22,7 @@ class BookingService {
   if(start==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date requise.");
   long provider=availability.providerForService(serviceId);
   availability.lockProvider(provider);availability.expireFor(provider);
+  if(db.query("select id from app_user where email=? and role='CLIENT' and enabled for update",(r,n)->r.getLong(1),email).isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Compte désactivé.");
   var durations=db.query("select duration_minutes from service_catalog where id=? and active",(r,n)->r.getInt(1),serviceId);
   if(durations.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Service introuvable.");
   int duration=durations.get(0);
@@ -30,7 +31,7 @@ class BookingService {
    insert into booking(client_id,provider_id,service_id,starts_at,ends_at,expires_at,status)
    select u.id,s.provider_id,s.id,?,? + (s.duration_minutes * interval '1 minute'),clock_timestamp()+interval '15 minutes','PENDING'
    from app_user u cross join service_catalog s
-   where u.email=? and u.role='CLIENT' and s.id=? and s.active and ? > clock_timestamp()
+   where u.email=? and u.role='CLIENT' and u.enabled and s.id=? and s.active and ? > clock_timestamp()
    returning *
    """,this::booking,OffsetDateTime.ofInstant(start,ZoneOffset.UTC),OffsetDateTime.ofInstant(start,ZoneOffset.UTC),email,serviceId,OffsetDateTime.ofInstant(start,ZoneOffset.UTC));
   if(created.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Service ou horaire invalide.");

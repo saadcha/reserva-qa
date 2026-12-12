@@ -14,10 +14,21 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog;
- ApiController(BookingService service,AvailabilityService availability,CatalogService catalog){this.service=service;this.availability=availability;this.catalog=catalog;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
+ @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) void register(@RequestBody AccountService.Registration r){accounts.register(r);}
+ record ResetRequest(String email){}
+ @PostMapping("/auth/reset-request") @ResponseStatus(HttpStatus.NO_CONTENT) void resetRequest(@RequestBody ResetRequest r){if(r==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.requestReset(r.email());}
+ record ResetConfirmation(String token,String password){}
+ @PostMapping("/auth/reset") @ResponseStatus(HttpStatus.NO_CONTENT) void reset(@RequestBody ResetConfirmation r){if(r==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.reset(r.token(),r.password());}
+ record PasswordChange(String currentPassword,String newPassword){}
+ @PostMapping("/account/password") @ResponseStatus(HttpStatus.NO_CONTENT) void changePassword(Principal p,@RequestBody PasswordChange r){if(r==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.changePassword(p.getName(),r.currentPassword(),r.newPassword());}
+ @GetMapping("/admin/users") List<AccountService.UserDto> users(){return accounts.all();}
+ record EnabledRequest(Boolean enabled){}
+ @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
+ @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
  @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date){return availability.freeSlots(id,date);}
  @GetMapping("/services/{id}/availability") List<AvailabilityService.Window> serviceWindows(@PathVariable long id){return availability.windows(availability.providerForService(id));}

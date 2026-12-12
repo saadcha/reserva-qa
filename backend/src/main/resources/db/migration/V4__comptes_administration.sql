@@ -1,0 +1,7 @@
+ALTER TABLE app_user ADD COLUMN enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE app_user ADD COLUMN auth_version BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE password_reset (
+  user_id BIGINT PRIMARY KEY REFERENCES app_user(id),
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL
+);

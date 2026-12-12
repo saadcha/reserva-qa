@@ -15,9 +15,9 @@ class AvailabilityService {
  record Window(long id,int day,LocalTime start,LocalTime end){}
  record Leave(long id,Instant start,Instant end){}
  record Range(Instant start,Instant end){}
- long providerForService(long id){return db.query("select provider_id from service_catalog where id=? and active",(r,n)->r.getLong(1),id).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Service introuvable."));}
- long providerForEmail(String email){return db.query("select id from app_user where email=? and role='PROVIDER'",(r,n)->r.getLong(1),email).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN));}
- void lockProvider(long id){if(db.query("select id from app_user where id=? and role='PROVIDER' for update",(r,n)->r.getLong(1),id).isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Prestataire introuvable.");}
+ long providerForService(long id){return db.query("select provider_id from service_catalog s where id=? and active and exists(select 1 from app_user p where p.id=s.provider_id and p.enabled)",(r,n)->r.getLong(1),id).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Service introuvable."));}
+ long providerForEmail(String email){return db.query("select id from app_user where email=? and role='PROVIDER' and enabled",(r,n)->r.getLong(1),email).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN));}
+ void lockProvider(long id){if(db.query("select id from app_user where id=? and role='PROVIDER' and enabled for update",(r,n)->r.getLong(1),id).isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Prestataire introuvable.");}
  void expireFor(long id){db.update("update booking set status='EXPIRED' where provider_id=? and status='PENDING' and expires_at <= clock_timestamp()",id);}
  List<Window> windows(long id){return db.query("select id,iso_day,starts,ends from provider_availability where provider_id=? order by iso_day,starts",(r,n)->new Window(r.getLong(1),r.getInt(2),r.getObject(3,LocalTime.class),r.getObject(4,LocalTime.class)),id);}
  List<Leave> leaves(long id){return db.query("select id,starts_at,ends_at from provider_leave where provider_id=? order by starts_at",(r,n)->new Leave(r.getLong(1),r.getObject(2,OffsetDateTime.class).toInstant(),r.getObject(3,OffsetDateTime.class).toInstant()),id);}
@@ -37,7 +37,7 @@ class AvailabilityService {
   Instant now=db.queryForObject("select transaction_timestamp()",OffsetDateTime.class).toInstant();
   LocalDate today=now.atZone(TimeRules.ZONE).toLocalDate();
   if(date==null||date.isBefore(today)||date.isAfter(today.plusDays(90)))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date hors plage : aujourd’hui à 90 jours.");
-  var catalog=db.query("select provider_id,duration_minutes from service_catalog where id=? and active",(r,n)->new long[]{r.getLong(1),r.getInt(2)},serviceId);
+  var catalog=db.query("select provider_id,duration_minutes from service_catalog s where id=? and active and exists(select 1 from app_user p where p.id=s.provider_id and p.enabled)",(r,n)->new long[]{r.getLong(1),r.getInt(2)},serviceId);
   if(catalog.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Service introuvable.");
   long provider=catalog.get(0)[0];long duration=catalog.get(0)[1];
   var windows=windows(provider);var dayStart=date.atStartOfDay(TimeRules.ZONE).toInstant();var dayEnd=date.plusDays(1).atStartOfDay(TimeRules.ZONE).toInstant();
