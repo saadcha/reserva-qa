@@ -1,0 +1,28 @@
+import { test, expect } from '@playwright/test';
+
+function weekdayInTwoWeeks(){
+  const now=new Date();const local=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Casablanca',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  const day=new Date(`${local}T12:00:00Z`);day.setUTCDate(day.getUTCDate()+14);
+  while(day.getUTCDay()===0||day.getUTCDay()===6)day.setUTCDate(day.getUTCDate()+1);
+  return day.toISOString().slice(0,10);
+}
+test('inscription, recherche, réservation, paiement et notification', async ({page})=>{
+  const email=`e2e-${Date.now()}-${Math.floor(Math.random()*1e6)}@example.test`;
+  await page.goto('/');await page.getByRole('button',{name:'Créer un compte'}).click();
+  await page.locator('#extra-email').fill(email);await page.locator('#extra-password').fill('E2eFictif123!');
+  await page.getByRole('button',{name:'Créer mon compte'}).click();await expect(page.getByText('Compte créé.',{exact:false})).toBeVisible();
+  await page.locator('#login-email').fill(email);await page.locator('#login-password').fill('E2eFictif123!');await page.getByRole('button',{name:'Se connecter'}).click();
+  await page.locator('#search-date').fill(weekdayInTwoWeeks());await page.locator('#search-step').selectOption('5');
+  await page.getByRole('button',{name:'Chercher les créneaux'}).click();await page.locator('.slot-results button').first().click();
+  await page.getByRole('button',{name:'Réserver ce créneau'}).click();await expect(page.getByText('Réservation en attente créée.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Payer (simulé)'}).click();await expect(page.getByText('Paiement fictif accepté',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Actualiser le tableau ↻'}).click();
+  const notice=page.locator('.overview article').filter({hasText:'Réservation confirmée'}).first();await expect(notice).toBeVisible();
+  await notice.getByRole('button',{name:'Marquer comme lue'}).click();await expect(notice.locator('span')).toHaveText(/· Lue$/);
+});
+test('espaces prestataire et administrateur visibles après connexion', async({page})=>{
+  await page.goto('/');await page.locator('#login-email').fill('prestataire@example.test');await page.locator('#login-password').fill('DemoPrestataire123!');await page.getByRole('button',{name:'Se connecter'}).click();
+  await expect(page.getByText('ESPACE PRESTATAIRE')).toBeVisible();await expect(page.getByRole('heading',{name:'Tableau de bord'})).toBeVisible();
+  await page.getByRole('button',{name:'Déconnexion'}).click();await page.locator('#login-email').fill('admin@example.test');await page.locator('#login-password').fill('DemoAdmin123!');await page.getByRole('button',{name:'Se connecter'}).click();
+  await expect(page.getByText('ESPACE ADMINISTRATEUR')).toBeVisible();await expect(page.getByRole('heading',{name:'Tableau de bord'})).toBeVisible();
+});

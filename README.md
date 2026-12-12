@@ -13,10 +13,12 @@ Projet fictif de plateforme de réservation. Stack retenue : React / TypeScript,
 
 - Création, modification et archivage logique des services par leur prestataire ; modification et archivage refusés si une réservation active future en dépend.
 - Horaires hebdomadaires et congés gérés par le prestataire et contrôlés à la réservation ; congé conflictuel refusé.
-- Recherche indicative par date, pour les 90 prochains jours : départs proposés tous les quarts d’heure, après vérification des horaires, congés et réservations actives. La disponibilité est revérifiée au moment de réserver.
+- Recherche indicative par date, pour les 90 prochains jours : départs proposés tous les 5, 15 ou 30 minutes, après vérification des horaires, congés et réservations actives. La disponibilité est revérifiée au moment de réserver.
+- Notifications simulées en application pour le client et le prestataire à la création, confirmation, expiration, annulation et au report ; marquage comme lues. Aucun e-mail ni SMS envoyé.
+- Tableau de bord adapté au rôle : réservations, services actifs et, pour l’administrateur, comptes actifs. Actualisation manuelle ; seuls les 100 messages les plus récents sont affichés.
 - Annulation et report transactionnel : délai de 24 h, contrôle du nouveau créneau et conservation de l’ancien si le report échoue.
 
-**Pas encore disponibles :** récupération par e-mail réel, réactivation des services archivés, historique tarifaire figé, recherche hors grille de 15 minutes, notifications, tableau de bord, paiement réel, clés d’idempotence, audit complet et campagne manuelle. Voir [les décisions métier](docs/03-regles-a-valider.md).
+**Pas encore disponibles :** récupération par e-mail réel, réactivation des services archivés, historique tarifaire figé, recherche hors grilles proposées, notifications externes, paiement réel, clés d’idempotence, audit complet et campagne manuelle. Voir [les décisions métier](docs/03-regles-a-valider.md).
 
 ## Lancer sans Docker
 
@@ -55,7 +57,23 @@ mvn test
 
 Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et le nom de la base est **exactement** `reserva_test`. Ils créent des données fictives dans cette base : ne jamais l’utiliser pour autre chose. Sans cette variable, ils sont **ignorés**, et seuls les tests sans PostgreSQL peuvent réussir. La CI vérifie explicitement qu’ils ne sont pas ignorés.
 
-`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Une vérification ciblée en navigateur a couvert réservation, report, annulation et ajout/suppression de congé ; elle ne constitue pas une campagne QA manuelle exhaustive. Localement : 28 tests backend réussis, dont 26 PostgreSQL, et compilation frontend réussie. Le parcours recherche, sélection et réservation a aussi été vérifié ponctuellement dans le navigateur.
+`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Une vérification ciblée en navigateur a couvert réservation, report, annulation et ajout/suppression de congé ; elle ne constitue pas une campagne QA manuelle exhaustive. Localement : 33 tests backend réussis, dont 30 PostgreSQL, et compilation frontend réussie. Le parcours recherche, sélection et réservation a aussi été vérifié ponctuellement dans le navigateur.
+
+### Tests API et E2E Playwright
+
+Créer une **troisième base distincte et jetable**, locale, nommée exactement `reserva_e2e`. Les tests écrivent des données fictives et démarrent une API en profil `demo` et un serveur Vite sur les ports 8092 et 5179 ; ne jamais les lancer sur des données réelles.
+
+```sh
+cd backend && mvn -DskipTests package && cd ../frontend
+npm ci
+npx playwright install chromium
+export RESERVA_E2E_DB_URL='jdbc:postgresql://127.0.0.1:5432/reserva_e2e'
+export RESERVA_E2E_DB_USER='votre_utilisateur_de_test'
+export RESERVA_E2E_DB_PASSWORD='votre_mot_de_passe_de_test'
+npm run test:e2e
+```
+
+Le compte PostgreSQL doit pouvoir installer `btree_gist`. La configuration refuse les URL autres qu’une base `reserva_e2e` sur localhost. Les tests Playwright vérifient des appels API et deux parcours navigateur ; ils ne remplacent pas une campagne manuelle.
 
 ## Documentation
 
@@ -64,10 +82,11 @@ Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et 
 - [Décisions métier et éléments non implémentés](docs/03-regles-a-valider.md)
 - [Stratégie QA initiale](docs/04-strategie-qa.md)
 - [Cas et résultats QA — services prestataire](docs/05-qa-services.md)
+- [Cas QA — notifications, tableau de bord et recherche](docs/10-qa-notifications-dashboard.md)
 - [Plan de test](docs/06-plan-test.md) et [campagne manuelle à exécuter](docs/07-cas-campagne-manuelle.md)
 - [Rapport et modèle d’anomalie](docs/08-rapport-campagne-et-anomalies.md) ; [preuves d’automatisation](docs/09-preuves-automatisation.md)
 
-La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. Le [run de référence du commit `54cc658`](https://github.com/saadcha/reserva-qa/actions/runs/48987582341) a exécuté **8 tests backend** (dont 7 sur PostgreSQL) sans échec et compilé le frontend. Le dépôt est privé pour le moment. Ces résultats ne constituent pas une campagne QA manuelle.
+La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. La CI exécute les tests backend, le build et la suite API/E2E Playwright sur une base dédiée. Le dépôt est privé pour le moment. Ces résultats ne constituent pas une campagne QA manuelle.
 
 ## Limites de sécurité de la démonstration
 

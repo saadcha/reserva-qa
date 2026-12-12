@@ -33,7 +33,10 @@ class AvailabilityService {
  }
  // Instantané indicatif : la réservation reste la seule opération qui garantit le créneau.
  @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
- List<Range> freeSlots(long serviceId,LocalDate date){
+ List<Range> freeSlots(long serviceId,LocalDate date){return freeSlots(serviceId,date,15);}
+ @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ List<Range> freeSlots(long serviceId,LocalDate date,int step){
+  if(step!=5&&step!=15&&step!=30)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pas autorisés : 5, 15 ou 30 minutes.");
   Instant now=db.queryForObject("select transaction_timestamp()",OffsetDateTime.class).toInstant();
   LocalDate today=now.atZone(TimeRules.ZONE).toLocalDate();
   if(date==null||date.isBefore(today)||date.isAfter(today.plusDays(90)))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date hors plage : aujourd’hui à 90 jours.");
@@ -47,7 +50,7 @@ class AvailabilityService {
     and (status='CONFIRMED' or (status='PENDING' and expires_at > ?))
    """,(r,n)->new Range(r.getObject(1,OffsetDateTime.class).toInstant(),r.getObject(2,OffsetDateTime.class).toInstant()),provider,TimeRules.utc(dayEnd),TimeRules.utc(dayStart),provider,TimeRules.utc(dayEnd),TimeRules.utc(dayStart),TimeRules.utc(now));
   var result=new java.util.ArrayList<Range>();
-  for(int minute=0;minute<24*60;minute+=15){
+  for(int minute=0;minute<24*60;minute+=step){
    var local=date.atStartOfDay().plusMinutes(minute);var offsets=TimeRules.ZONE.getRules().getValidOffsets(local);
    if(offsets.size()!=1)continue;
    var start=local.atOffset(offsets.get(0)).toInstant();var end=start.plus(Duration.ofMinutes(duration));

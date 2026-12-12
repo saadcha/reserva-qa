@@ -16,9 +16,9 @@ Les décisions ci-dessous ont été validées pour la conception. **Validé ne s
 
 ## Autres éléments encore ouverts
 
-- La recherche par date propose les départs sur une grille de 15 minutes, pour aujourd’hui à 90 jours inclus ; d’autres départs peuvent être réservables par saisie libre. Les résultats sont indicatifs et revérifiés à la réservation. Les horaires traversant minuit ou un changement de décalage ne sont pas pris en charge.
+- La recherche par date propose les départs sur des grilles au choix de 5, 15 ou 30 minutes, pour aujourd’hui à 90 jours inclus ; d’autres départs peuvent être réservables par saisie libre. Les résultats sont indicatifs et revérifiés à la réservation. Les horaires traversant minuit ou un changement de décalage ne sont pas pris en charge.
 - L’inscription client/prestataire et l’administration de l’activation sont implémentées. La récupération est une simulation limitée au profil `demo`, avec code à usage unique de 30 minutes ; aucun e-mail réel, boîte en mémoire non pérenne. Les comptes de démonstration ne sont créés que sous ce profil.
 - Définir délai d’expiration de session, limitation de débit, vérification d’adresse et sécurité pour une éventuelle cible non locale. Le socle utilise des sessions HTTP et CSRF, pas JWT.
 - Le nom et le prix ne sont pas figés dans la réservation : prévoir un instantané historique avant de simuler une facture ou un paiement chiffré.
-- Définir les notifications simulées et la gestion des données ; aucune donnée réelle.
+- Notifications simulées en application : création, confirmation, expiration, annulation et report, pour le client et le prestataire. Pas d’e-mail ni SMS. Les événements antérieurs à la migration V5 ne sont pas reconstitués ; définir la conservation des données avant tout usage non fictif.
 - Définir le traitement des répétitions : pas de clé d’idempotence actuellement, un second appel peut recevoir 409. En cas de réponse perdue, consulter ses réservations avant de réessayer.

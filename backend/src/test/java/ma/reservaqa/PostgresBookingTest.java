@@ -31,7 +31,7 @@ class PostgresBookingTest {
   r.add("spring.datasource.username",()->System.getenv().getOrDefault("RESERVA_TEST_DB_USER","reserva"));
   r.add("spring.datasource.password",()->System.getenv().getOrDefault("RESERVA_TEST_DB_PASSWORD",""));
  }
- @Autowired AccountService accounts; @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
+ @Autowired OverviewService overview; @Autowired AccountService accounts; @Autowired CatalogService catalog; @Autowired JdbcTemplate db; @Autowired BookingService service; @Autowired AvailabilityService availability; @Autowired PasswordEncoder encoder; @Autowired MockMvc mvc;
  String a,b,providerEmail; long serviceId,providerId; Instant start;
  @BeforeEach void setup(){
   assertEquals("reserva_test",db.queryForObject("select current_database()",String.class));
@@ -235,6 +235,40 @@ class PostgresBookingTest {
  }
  @Test void recuperationIndisponibleHorsDemo() throws Exception {
   mvc.perform(post("/api/auth/reset-request").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"x@example.test\"}")).andExpect(status().isServiceUnavailable());
+ }
+
+ @Test void notificationsTransactionnellesEtPrivees() throws Exception {
+  var first=service.create(a,serviceId,start);
+  assertEquals("CREATED",overview.notices(a).get(0).kind());assertEquals("CREATED",overview.notices(providerEmail).get(0).kind());
+  assertTrue(overview.notices(b).isEmpty());
+  service.pay(a,first.id());service.reschedule(a,first.id(),start.plus(2,ChronoUnit.HOURS));service.cancel(a,first.id());
+  assertEquals(java.util.List.of("CANCELLED","RESCHEDULED","CONFIRMED","CREATED"),overview.notices(a).stream().map(OverviewService.Notice::kind).toList());
+  var notice=overview.notices(a).get(0);
+  mvc.perform(post("/api/notifications/"+notice.id()+"/read").with(user(b).roles("CLIENT")).with(csrf())).andExpect(status().isNotFound());
+  mvc.perform(post("/api/notifications/"+notice.id()+"/read").with(user(a).roles("CLIENT")).with(csrf())).andExpect(status().isNoContent());
+  assertTrue(overview.notices(a).get(0).read());
+ }
+ @Test void echecReservationNeCreePasNotificationEtExpirationNotifie(){
+  var first=service.create(a,serviceId,start);
+  assertThrows(DataIntegrityViolationException.class,()->service.create(b,serviceId,start));
+  assertTrue(overview.notices(b).isEmpty());assertEquals(1,overview.notices(a).size());
+  db.update("update booking set expires_at=clock_timestamp()-interval '1 second' where id=?",first.id());service.expire();
+  assertEquals("EXPIRED",overview.notices(a).get(0).kind());assertEquals("EXPIRED",overview.notices(providerEmail).get(0).kind());
+ }
+ @Test void tableauDeBordIsoleParUtilisateurEtProtege() throws Exception {
+  var booking=service.create(a,serviceId,start);service.pay(a,booking.id());
+  assertEquals(1,overview.dashboard(a).confirmed());assertEquals(0,overview.dashboard(b).confirmed());assertEquals(1,overview.dashboard(providerEmail).confirmed());
+  mvc.perform(get("/api/dashboard")).andExpect(status().isUnauthorized());
+  mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+  mvc.perform(get("/api/dashboard").with(user(a).roles("CLIENT"))).andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(1));
+  mvc.perform(post("/api/notifications/1/read").with(user(a).roles("CLIENT"))).andExpect(status().isForbidden());
+ }
+ @Test void recherchePasVariableEtValidationHttp() throws Exception {
+  var day=java.time.LocalDate.now(TimeRules.ZONE).plusDays(10);var tenFive=day.atTime(10,5).atZone(TimeRules.ZONE).toInstant();
+  assertTrue(availability.freeSlots(serviceId,day,5).stream().anyMatch(x->x.start().equals(tenFive)));
+  assertFalse(availability.freeSlots(serviceId,day,15).stream().anyMatch(x->x.start().equals(tenFive)));
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",day.toString()).param("step","7")).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/services/"+serviceId+"/slots").param("date",day.toString()).param("step","30")).andExpect(status().isOk());
  }
 
 }

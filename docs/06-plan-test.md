@@ -1,13 +1,13 @@
 # Plan de test — ReservaQA
 
 ## Objectif et périmètre
-Vérifier les parcours critiques d’une plateforme fictive : comptes, droits, services, horaires/congés, recherche, réservation concurrente, expiration, paiement simulé, annulation et report. Les notifications réelles, le paiement réel et l’homologation production sont hors périmètre.
+Vérifier les parcours critiques d’une plateforme fictive : comptes, droits, services, horaires/congés, recherche, réservation concurrente, expiration, paiement simulé, annulation et report. Les notifications simulées en application sont incluses ; les notifications réelles, le paiement réel et l’homologation production sont hors périmètre.
 
 ## Environnements
 - API Spring Boot / Java 21, PostgreSQL dédié, migrations Flyway ; frontend React/TypeScript.
 - Base automatisée `reserva_test` distincte de `reserva_dev` ; données fictives `.test` uniquement.
 - Profil `demo` réservé à une démonstration isolée. La récupération utilise une boîte fictive en mémoire consultable par un admin de démo : pas de courrier réel, pas une solution de production.
-- Navigateur de référence pour la vérification ponctuelle : Chromium headless. Tests multi-navigateurs et appareils réels non réalisés.
+- Navigateur de référence pour la vérification ponctuelle : Chromium headless. Une suite Playwright API/E2E est versionnée. Tests multi-navigateurs et appareils réels non réalisés.
 
 ## Risques et priorités
 | Priorité | Risque | Contrôles |

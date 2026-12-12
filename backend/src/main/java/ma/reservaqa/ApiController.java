@@ -14,8 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController @RequestMapping("/api")
 class ApiController {
- private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts;
- ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;}
+ private final BookingService service; private final AvailabilityService availability; private final CatalogService catalog; private final AccountService accounts; private final OverviewService overview;
+ ApiController(BookingService service,AvailabilityService availability,CatalogService catalog,AccountService accounts,OverviewService overview){this.service=service;this.availability=availability;this.catalog=catalog;this.accounts=accounts;this.overview=overview;}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
  @GetMapping("/auth/me") Map<String,Object> me(Authentication p){return Map.of("email",p.getName(),"roles",p.getAuthorities().stream().map(Object::toString).toList());}
  @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) void register(@RequestBody AccountService.Registration r){accounts.register(r);}
@@ -29,8 +29,11 @@ class ApiController {
  record EnabledRequest(Boolean enabled){}
  @PatchMapping("/admin/users/{id}/enabled") @ResponseStatus(HttpStatus.NO_CONTENT) void enabled(Principal p,@PathVariable long id,@RequestBody EnabledRequest r){if(r==null||r.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);accounts.setEnabled(p.getName(),id,r.enabled());}
  @GetMapping("/admin/demo-mailbox") Map<String,String> mailbox(@RequestParam String email){return Map.of("token",accounts.readDemoMessage(email));}
+ @GetMapping("/notifications") List<OverviewService.Notice> notifications(Principal p){service.expire();return overview.notices(p.getName());}
+ @PostMapping("/notifications/{id}/read") @ResponseStatus(HttpStatus.NO_CONTENT) void markRead(Principal p,@PathVariable long id){overview.markRead(p.getName(),id);}
+ @GetMapping("/dashboard") OverviewService.Dashboard dashboard(Principal p){service.expire();return overview.dashboard(p.getName());}
  @GetMapping("/services") List<BookingService.ServiceDto> services(){return service.services();}
- @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date){return availability.freeSlots(id,date);}
+ @GetMapping("/services/{id}/slots") List<AvailabilityService.Range> slots(@PathVariable long id,@RequestParam java.time.LocalDate date,@RequestParam(defaultValue="15") int step){return availability.freeSlots(id,date,step);}
  @GetMapping("/services/{id}/availability") List<AvailabilityService.Window> serviceWindows(@PathVariable long id){return availability.windows(availability.providerForService(id));}
  record BookingRequest(Long serviceId,Instant start,LocalDateTime localStart){}
  private Instant requestedTime(Instant start,LocalDateTime local){

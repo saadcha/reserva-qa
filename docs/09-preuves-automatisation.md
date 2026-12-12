@@ -2,7 +2,7 @@
 
 ## Suite backend et build
 
-- Exécution locale sur PostgreSQL `reserva_test` après ajout des comptes et de l’administration : **28 tests, 0 échec, 0 erreur, 0 ignoré**. La suite inclut 22 tests `PostgresBookingTest`, 4 tests `AccountIntegrationTest`, et 2 tests sans PostgreSQL.
+- Exécution locale sur PostgreSQL `reserva_test` après ajout des notifications et tableaux de bord : **33 tests, 0 échec, 0 erreur, 0 ignoré**. La suite inclut 26 tests `PostgresBookingTest`, 4 tests `AccountIntegrationTest`, et 3 tests sans PostgreSQL.
 - Sources reproductibles : `backend/src/test/java/ma/reservaqa/` ; rapports JUnit générés localement dans `backend/target/surefire-reports/` après `mvn test`. Les fichiers `target` sont générés, non versionnés.
 - Compilation React/TypeScript locale : `cd frontend && npm run build` réussie.
 - La CI `.github/workflows/ci.yml` exige que les tests PostgreSQL des deux classes soient exécutés sans tests ignorés. Résultat de chaque exécution consultable dans l’onglet Actions du dépôt.
@@ -11,8 +11,8 @@
 
 - Création, modification et archivage d’un service fictif dans l’espace prestataire : réussis dans Chromium headless.
 - Inscription client fictive, désactivation/réactivation par l’admin, récupération fictive du mot de passe et reconnexion : réussies dans Chromium headless. Compte de vérification supprimé après le parcours.
-- Ces scripts étaient ponctuels et ne sont pas une suite E2E versionnée ; ils ne sont pas une campagne manuelle ni une validation exhaustive.
+- Nouvelle suite Playwright versionnée : **3 tests réussis localement** sur base `reserva_e2e` (1 test API et 2 parcours navigateur). Les anciens scripts ponctuels ne sont pas versionnés. Aucune de ces vérifications ne constitue une campagne manuelle ni une validation exhaustive.
 
 ## Reproduction
 
-Suivre le README pour créer deux bases dédiées, définir les variables `RESERVA_TEST_DB_*`, puis lancer `mvn test` dans `backend` et `npm ci && npm run build` dans `frontend`. Si l’URL de la base de test n’est pas définie, les tests PostgreSQL sont ignorés : ne pas présenter ce résultat comme une exécution complète.
+Suivre le README pour créer deux bases dédiées, définir les variables `RESERVA_TEST_DB_*`, puis lancer `mvn test` dans `backend` et `npm ci && npm run build` dans `frontend`. Pour Playwright, créer une troisième base locale jetable `reserva_e2e` et suivre les commandes du README. Si l’URL de la base de test n’est pas définie, les tests PostgreSQL sont ignorés : ne pas présenter ce résultat comme une exécution complète.
