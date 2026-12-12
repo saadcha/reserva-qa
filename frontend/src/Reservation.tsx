@@ -113,7 +113,7 @@ function AdminPanel({user,logout,busy}:{user:string;logout:()=>Promise<void>;bus
  const [users,setUsers]=useState<AdminUser[]>([]),[userFilter,setUserFilter]=useState(''),[query,setQuery]=useState(''),[cursors,setCursors]=useState<number[]>([0]),[hasMore,setHasMore]=useState(false),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
  const [message,setMessage]=useState(''),[listError,setListError]=useState(''),[email,setEmail]=useState(''),[code,setCode]=useState(''),[saving,setSaving]=useState(false);
  const cursor=cursors[cursors.length-1];
- useEffect(()=>{const timer=window.setTimeout(()=>{setQuery(userFilter.trim());setCursors([0]);},300);return()=>window.clearTimeout(timer);},[userFilter]);
+ useEffect(()=>{const next=userFilter.trim();if(next===query)return;const timer=window.setTimeout(()=>{setQuery(next);setCursors([0]);},300);return()=>window.clearTimeout(timer);},[userFilter,query]);
  useEffect(()=>{const controller=new AbortController();setLoading(true);setListError('');setUsers([]);setHasMore(false);
   const params=new URLSearchParams({q:query,limit:'20',afterId:String(cursor)});
   request(`/api/admin/users/page?${params}`,{signal:controller.signal}).then(r=>r.json()).then(data=>{setUsers(data.items);setHasMore(data.hasMore);}).catch(e=>{if(e.name!=='AbortError')setListError('Chargement des utilisateurs impossible.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
