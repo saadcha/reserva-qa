@@ -2,10 +2,20 @@
 
 ## État actuel
 
-- Campagne manuelle : **non exécutée** ; les scénarios sont préparés dans `07-cas-campagne-manuelle.md`.
+- Campagne manuelle : **partiellement exécutée par l’utilisateur**, voir le compte rendu ci-dessous ; les scénarios complets restent dans `07-cas-campagne-manuelle.md`.
 - Automatisation locale : voir `09-preuves-automatisation.md` et les fichiers de tests versionnés.
 - Anomalie fonctionnelle confirmée QA-API-001 : corrigée et retestée ; aucune autre anomalie ouverte consignée à ce stade. Cela ne signifie pas que le produit est exempt de bugs.
 - Limites connues : récupération fictive seulement en profil démo ; boîte en mémoire perdue au redémarrage ; pas de limitation de débit, pas de courrier réel, historique tarifaire inconnu pour les anciennes réservations, pas d’audit complet. Ces limites ne sont pas des rapports de bugs inventés.
+
+## Compte rendu des essais manuels communiqués par l’utilisateur
+
+- **Version** : projet cloné depuis le dépôt après le commit `6cd407f` ; commit exact de la copie locale non vérifié.
+- **Environnement** : ordinateur Windows 10, Microsoft Edge (version non communiquée), application et PostgreSQL lancés localement. Date précise non consignée.
+- **Résultats déclarés** : l’utilisateur indique que les parcours client (réservation, paiement simulé, reconnexion), prestataire (rendez-vous, fiche et création de service) et administrateur (archivage/réactivation et supervision) fonctionnent. Il indique aussi que les vérifications proposées sur les droits, le conflit de réservation, l’annulation tardive et la boîte simulée fonctionnent.
+- **Niveau de preuve** : retour global de l’utilisateur ; pas de captures, journaux ni résultats détaillés par cas fournis. L’exécution de chaque variante conditionnelle (notamment pagination si assez de messages et annulation administrateur si possible) n’est pas confirmée séparément. Aucun décompte de cas ne peut être établi de façon fiable.
+- **Anomalies** : aucune anomalie signalée pendant ces essais ; cela ne prouve pas l’absence de défauts.
+- **Hors périmètre** : essais sur téléphone ou tablette physiques non réalisés, l’utilisateur ne souhaitant pas les effectuer. La campagne complète, l’accessibilité exhaustive et les autres navigateurs ou configurations ne sont pas validés par ces essais manuels.
+- **Conclusion** : retours positifs sur les parcours exercés, sans constituer une recette exhaustive ni une validation pour la production. Paiements et e-mails restent simulés.
 
 ## Modèle de rapport de campagne
 
