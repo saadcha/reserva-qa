@@ -1,6 +1,6 @@
 # Stratégie QA initiale — ReservaQA
 
-Statut : proposition, campagne manuelle non exécutée.
+Statut : stratégie initiale. Des essais manuels partiels ont ensuite été signalés par l’utilisateur ; voir le [rapport QA](08-rapport-campagne-et-anomalies.md).
 
 ## Risques prioritaires
 - **P0 : double réservation** en cas de chevauchement et requêtes simultanées ; vérifier avec plusieurs connexions sur PostgreSQL et une base de test isolée.
