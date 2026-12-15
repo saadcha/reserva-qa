@@ -1,31 +1,77 @@
-# ReservaQA — projet PFE Dev + QA
+# ReservaQA — réservation de services et portfolio QA
 
-Projet fictif de plateforme de réservation. Stack retenue : React / TypeScript, API Java 21 / Spring Boot et PostgreSQL. **Sans Docker.** Le projet est en construction ; ce n’est pas une application de production.
+ReservaQA est un projet fictif de réservation de services, réalisé pour pratiquer à la fois le développement web et la qualité logicielle. Il associe une interface React/TypeScript, une API Java/Spring Boot et une base PostgreSQL, **sans Docker**.
 
-## Fonctionnalités implémentées
+> Projet pédagogique, non destiné à la production. Les comptes, les services, les paiements et les e-mails sont fictifs. Aucun paiement ni e-mail réel n'est envoyé.
 
-- Inscription client/prestataire, connexion par session, changement de mot de passe et protection CSRF. L’administrateur peut activer/désactiver les comptes sans réservation active future.
-- Récupération du mot de passe **simulée uniquement en profil demo** : code à usage unique (30 min) accessible dans une boîte fictive en mémoire à l’administrateur de démonstration, sans envoi réel. Ce mécanisme n’est pas destiné à la production.
-- Nom du service et prix MAD figés lors de chaque nouvelle réservation ; ceux des réservations antérieures à la migration V6 sont inconnus et affichés comme tels.
-- Création d’une réservation en attente, expiration après 15 minutes, paiement **simulé**, confirmation automatique et liste des réservations du client.
-- Dates stockées comme instants, saisie et affichage en `Africa/Casablanca` ; les heures locales ambiguës ou inexistantes sont refusées.
-- Prévention des chevauchements par contrainte d’exclusion PostgreSQL (`btree_gist`, intervalles `[début, fin)`), contrôlée aussi lors de demandes simultanées.
-- Expiration vérifiée par tâche planifiée, avant réservation et paiement, et lors de la consultation ; les écritures paiement / expiration reposent sur le verrouillage des lignes et l’horloge PostgreSQL.
+## Parcours et fonctionnalités
 
-- Création, modification, archivage logique et réactivation des services par leur prestataire ; modification et archivage refusés si une réservation active future en dépend.
-- Horaires hebdomadaires et congés gérés par le prestataire et contrôlés à la réservation ; congé conflictuel refusé.
-- Recherche indicative par date, pour les 90 prochains jours : départs proposés toutes les 1, 5, 15 ou 30 minutes, après vérification des horaires, congés et réservations actives. La disponibilité est revérifiée au moment de réserver.
-- Notifications simulées en application pour le client et le prestataire à la création, confirmation, expiration, annulation et au report ; marquage comme lues. Aucun e-mail ni SMS envoyé.
-- Tableau de bord adapté au rôle : réservations, services actifs et, pour l’administrateur, comptes actifs. Actualisation manuelle ; seuls les 100 messages les plus récents sont affichés.
-- Annulation et report transactionnel : délai de 24 h, contrôle du nouveau créneau et conservation de l’ancien si le report échoue.
+- **Client** : consulter le catalogue, rechercher un créneau, réserver, effectuer un paiement simulé, consulter ses réservations et notifications, annuler ou reporter selon les règles métier.
+- **Prestataire** : modifier sa fiche publique, gérer ses services, ses horaires et ses congés, consulter ses rendez-vous.
+- **Administrateur** : rechercher et activer/désactiver des comptes, superviser prestataires, services et réservations, archiver ou réactiver un service et annuler une réservation admissible.
+- **Boîte d'e-mails simulés** : messages persistants propres à chaque destinataire, marquage comme lu et pagination. La récupération de mot de passe simulée utilise un mécanisme distinct disponible uniquement en profil démo.
+- **Navigation par rôle** : `/espace/client`, `/espace/prestataire` et `/espace/administration`. Les permissions sont contrôlées côté serveur ; une adresse seule ne donne aucun droit.
 
-**Pas encore disponibles :** récupération par e-mail réel, recherche hors grilles proposées, notifications externes, paiement réel, clés d’idempotence, audit complet et campagne manuelle. Voir [les décisions métier](docs/03-regles-a-valider.md).
+### Quelques règles métier
 
-## Lancer sans Docker
+Les dates sont stockées comme instants UTC et affichées en heure `Africa/Casablanca`. Une réservation en attente expire après 15 minutes ; le paiement simulé après expiration est refusé. Les réservations en attente et confirmées bloquent les créneaux ; PostgreSQL et les transactions protègent contre les chevauchements. L'annulation et le report respectent un délai minimal de 24 heures, avec conservation de l'ancien créneau si le report échoue. L'archivage d'un service ne supprime pas son historique.
 
-Prérequis : Java 21, Maven 3.9+, Node.js 20, npm et PostgreSQL avec l’extension `btree_gist` disponible. Créer deux bases vides distinctes **réservées à ce projet**, `reserva_dev` et `reserva_test`, et un utilisateur dédié. Le propriétaire de chaque base doit avoir les droits requis pour la migration initiale et l’installation de l’extension PostgreSQL `btree_gist`. Ne pas utiliser de base réelle. Éviter de versionner les mots de passe.
+Les détails et limites sont dans les [règles métier](docs/03-regles-a-valider.md) et la documentation [actions administrateur et rôles](docs/23-actions-pagination-roles.md).
 
-Exemple après création de `reserva_dev` sur un PostgreSQL local :
+## Technologies
+
+| Couche | Technologies |
+| --- | --- |
+| Interface | React, TypeScript, Vite |
+| API | Java 21, Spring Boot, Spring Security |
+| Données | PostgreSQL, migrations Flyway, extension `btree_gist` |
+| Tests et qualité | JUnit, Playwright, axe-core, scripts Python, GitHub Actions |
+
+## Lancer en local sans Docker
+
+### Prérequis
+
+- Java **21** et Maven **3.9 ou plus** (`java -version` et `mvn -version` doivent indiquer Java 21).
+- Node.js 20 ou version compatible, et npm.
+- PostgreSQL installé et démarré, avec l'extension `btree_gist` disponible ; l'utilisateur de la base doit avoir le droit de l'installer.
+- Git, pour cloner le dépôt.
+
+Créer une base vide **réservée au projet** nommée `reserva_dev`, par exemple dans le Query Tool de pgAdmin :
+
+```sql
+CREATE DATABASE reserva_dev;
+```
+
+Adapter le port PostgreSQL, le compte et le mot de passe ci-dessous à son installation. Utiliser une base fictive, sans données personnelles. Les tables et migrations sont créées automatiquement au démarrage de l'API. Ne pas enregistrer son mot de passe dans le dépôt.
+
+### Windows — invite de commandes (`cmd`)
+
+Dans une première fenêtre, depuis le dossier du projet :
+
+```cmd
+cd backend
+set "RESERVA_DB_URL=jdbc:postgresql://localhost:5432/reserva_dev"
+set "RESERVA_DB_USER=postgres"
+set "RESERVA_DB_PASSWORD=VOTRE_MOT_DE_PASSE_LOCAL"
+set "SPRING_PROFILES_ACTIVE=demo"
+mvn spring-boot:run
+```
+
+Remplacer `VOTRE_MOT_DE_PASSE_LOCAL`. Attendre `Started ReservaApplication` et garder la fenêtre ouverte. Si Maven utilise une autre version de Java, régler `JAVA_HOME` sur le dossier de Java 21 dans cette fenêtre.
+
+Dans une deuxième invite de commandes, depuis le dossier du projet :
+
+```cmd
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+Ouvrir l'adresse `http://localhost:...` affichée par Vite. Arrêter chaque serveur avec `Ctrl+C`. Les variables `set` ne durent que pour la fenêtre courante.
+
+### macOS / Linux — terminal
+
+Dans un premier terminal, depuis le dossier du projet :
 
 ```sh
 cd backend
@@ -36,61 +82,81 @@ export SPRING_PROFILES_ACTIVE=demo
 mvn spring-boot:run
 ```
 
-Dans un autre terminal :
+Dans un deuxième terminal, depuis le dossier du projet :
 
 ```sh
 cd frontend
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
-Ouvrir l’adresse affichée par Vite. Le proxy `/api` cible par défaut le port 8091 ; `API_PROXY_TARGET` peut le changer **côté serveur Vite**. L’API crée automatiquement les tables via Flyway sur une base vide. Pour la démo uniquement : `client@example.test` / `DemoClient123!`. Compte prestataire : `prestataire@example.test` / `DemoPrestataire123!`. Compte administrateur : `admin@example.test` / `DemoAdmin123!`. Ces identifiants publics et le profil `demo` ne doivent jamais servir à une application réelle ou à une base contenant des données personnelles.
+L'interface utilise un proxy `/api` vers `http://127.0.0.1:8091` par défaut. `API_PROXY_TARGET` permet de modifier cette cible côté Vite si nécessaire.
 
-## Tests
+### Comptes de démonstration
+
+Ces comptes sont créés en profil `demo` sur une base neuve :
+
+| Rôle | Adresse fictive | Mot de passe de démonstration |
+| --- | --- | --- |
+| Client | `client@example.test` | `DemoClient123!` |
+| Prestataire | `prestataire@example.test` | `DemoPrestataire123!` |
+| Administrateur | `admin@example.test` | `DemoAdmin123!` |
+
+Ces identifiants sont volontairement publics et ne doivent jamais être utilisés pour des données réelles. Le profil démo et le serveur de développement ne doivent pas être exposés publiquement. Un jeu de scénarios supplémentaire peut être activé avec `RESERVA_DEMO_SCENARIOS=true` ; voir [scénarios et campagne](docs/22-scenarios-et-campagne.md).
+
+## Démarche et portfolio QA
+
+La démarche couvre l'analyse des règles, le plan de test, les cas positifs et négatifs, les tests automatisés et le suivi des anomalies :
+
+- [Stratégie QA](docs/04-strategie-qa.md) et [plan de test](docs/06-plan-test.md).
+- [Cas de campagne manuelle](docs/07-cas-campagne-manuelle.md) et [rapport / anomalies](docs/08-rapport-campagne-et-anomalies.md).
+- [Preuves d'automatisation](docs/09-preuves-automatisation.md), [sécurité et performance](docs/13-approfondissement-qa.md).
+- [Scénarios et campagne](docs/22-scenarios-et-campagne.md) et [grille appareils réels](docs/12-appareils-reels.md).
+
+**Résultats et limites :** la [CI du commit `6cd407f`](https://github.com/saadcha/reserva-qa/actions/runs/49016116001) a réussi les vérifications React, Java/PostgreSQL, API, navigateur et scripts de sécurité/charge bornée. Sur son ordinateur Windows avec Microsoft Edge, l'utilisateur a signalé des résultats positifs pour les parcours principaux et les cas de refus proposés ; ce retour global n'est pas accompagné de captures ou de résultats détaillés par cas. Aucun essai sur téléphone ou tablette physique n'a été réalisé. Ces vérifications ne constituent ni une recette exhaustive ni une validation de production.
+
+## Exécuter les tests
+
+Les tests PostgreSQL et E2E écrivent des données : créer des bases **distinctes et jetables**, respectivement `reserva_test` et `reserva_e2e`. Ne jamais utiliser `reserva_dev` ni une base réelle. Les commandes suivantes utilisent un shell macOS/Linux ; sur Windows `cmd`, remplacer `export NOM='valeur'` par `set "NOM=valeur"`.
+
+### Backend
 
 ```sh
 cd backend
 export RESERVA_TEST_DB_URL='jdbc:postgresql://localhost:5432/reserva_test'
-export RESERVA_TEST_DB_USER='votre_utilisateur_de_test'
-export RESERVA_TEST_DB_PASSWORD='votre_mot_de_passe_de_test'
+export RESERVA_TEST_DB_USER='votre_utilisateur_local'
+export RESERVA_TEST_DB_PASSWORD='votre_mot_de_passe_local'
 mvn test
 ```
 
-Les tests PostgreSQL ne démarrent que si `RESERVA_TEST_DB_URL` est définie et le nom de la base est **exactement** `reserva_test`. Ils créent des données fictives dans cette base : ne jamais l’utiliser pour autre chose. Sans cette variable, ils sont **ignorés**, et seuls les tests sans PostgreSQL peuvent réussir. La CI vérifie explicitement qu’ils ne sont pas ignorés.
+Sans `RESERVA_TEST_DB_URL`, les tests PostgreSQL sont **ignorés**. La CI vérifie qu'ils ne le sont pas.
 
-`cd frontend && npm ci && npm run build` vérifie TypeScript et compile React. Les tests couvrent notamment la concurrence, les chevauchements partiels, l’expiration, un paiement tardif, la conversion horaire, les droits et le CSRF. Ils ne couvrent pas encore tous les cas, les charges élevées, toutes les pannes ni un déploiement multi-instance. Une vérification ciblée en navigateur a couvert réservation, report, annulation et ajout/suppression de congé ; elle ne constitue pas une campagne QA manuelle exhaustive. Localement : 37 tests backend réussis, dont 34 PostgreSQL, et compilation frontend réussie. Le parcours recherche, sélection et réservation a aussi été vérifié ponctuellement dans le navigateur.
-
-### Tests API et E2E Playwright
-
-Créer une **troisième base distincte et jetable**, locale, nommée exactement `reserva_e2e`. Les tests écrivent des données fictives et démarrent une API en profil `demo` et un serveur Vite sur les ports 8092 et 5179 ; ne jamais les lancer sur des données réelles.
+### Interface et tests navigateur
 
 ```sh
-cd backend && mvn -DskipTests package && cd ../frontend
+cd frontend
 npm ci
+npm run build
+```
+
+Pour les tests E2E, compiler d'abord l'API (`cd backend && mvn -DskipTests package`), puis depuis `frontend` :
+
+```sh
 npx playwright install chromium firefox webkit
 export RESERVA_E2E_DB_URL='jdbc:postgresql://127.0.0.1:5432/reserva_e2e'
-export RESERVA_E2E_DB_USER='votre_utilisateur_de_test'
-export RESERVA_E2E_DB_PASSWORD='votre_mot_de_passe_de_test'
+export RESERVA_E2E_DB_USER='votre_utilisateur_local'
+export RESERVA_E2E_DB_PASSWORD='votre_mot_de_passe_local'
 npm run test:e2e
 ```
 
-Le compte PostgreSQL doit pouvoir installer `btree_gist`. La configuration refuse les URL autres qu’une base `reserva_e2e` sur localhost. Les tests Playwright vérifient des appels API, des parcours navigateur, un contrôle mobile et une analyse d’accessibilité ciblée ; ils ne remplacent pas une campagne manuelle.
+La configuration E2E accepte uniquement une base locale nommée `reserva_e2e` et démarre ses propres serveurs sur les ports 8092 et 5179. Les navigateurs peuvent nécessiter des dépendances système supplémentaires. La [CI](.github/workflows/ci.yml) installe PostgreSQL directement sur le runner, sans conteneur.
 
-## Documentation
+## Limites connues
 
-- [Fiche PFE adaptée](docs/01-fiche-pfe.md)
-- [Backlog](docs/02-backlog.md)
-- [Décisions métier et éléments non implémentés](docs/03-regles-a-valider.md)
-- [Stratégie QA initiale](docs/04-strategie-qa.md)
-- [Cas et résultats QA — services prestataire](docs/05-qa-services.md)
-- [Cas QA — notifications, tableau de bord et recherche](docs/10-qa-notifications-dashboard.md)
-- [Vérifications sécurité et performance](docs/11-securite-performance.md) et [approfondissement QA](docs/13-approfondissement-qa.md)
-- [Grille appareils réels à exécuter](docs/12-appareils-reels.md)
-- [Plan de test](docs/06-plan-test.md) et [campagne manuelle à exécuter](docs/07-cas-campagne-manuelle.md)
-- [Rapport et modèle d’anomalie](docs/08-rapport-campagne-et-anomalies.md) ; [preuves d’automatisation](docs/09-preuves-automatisation.md)
+- Paiement, notifications par e-mail et récupération de mot de passe simulés ; pas d'envoi réel.
+- Pas de limitation de débit, de vérification d'adresse ni d'audit opérationnel complet ; le journal des actions administrateur réussies n'a pas encore d'interface de consultation.
+- L'historique tarifaire de certaines réservations antérieures à la migration V6 est inconnu.
+- Performances, sécurité, accessibilité et compatibilité mobile n'ont pas été validées exhaustivement ; pas d'essai sur appareil mobile physique.
+- Configuration et comptes de démonstration inadaptés à un usage en production.
 
-La CI est définie dans `.github/workflows/ci.yml` avec PostgreSQL installé sur le runner et aucun conteneur. La CI exécute les tests backend, le build et la suite API/E2E Playwright sur une base dédiée. Le dépôt est privé pour le moment. Ces résultats ne constituent pas une campagne QA manuelle.
-
-## Limites de sécurité de la démonstration
-
-La boîte fictive de récupération n’existe que sous profil `demo` et disparaît au redémarrage ; elle ne remplace pas un système d’envoi réel. Les comptes de démo sont publics. Aucune limitation de débit ni vérification d’adresse, journal d’audit complet ou protection opérationnelle de production ne sont fournis. Ne pas exposer cette instance à des données ou utilisateurs réels.
+La [fiche du projet](docs/01-fiche-pfe.md), le [backlog](docs/02-backlog.md) et les autres documents du dossier [`docs/`](docs/) complètent cette présentation.
